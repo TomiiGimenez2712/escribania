@@ -12,6 +12,7 @@ el área imprimible de la hoja (14,80 cm en Certificación A4; 14,59 cm en Libro
 from __future__ import annotations
 
 from pathlib import Path
+import re
 from typing import List, Optional, Tuple
 
 from docx import Document
@@ -154,7 +155,14 @@ def _crear_tabla_formulario_fijo(
             tr.append(trPr)
 
         for spec, x_ini, x_fin in specs_norm:
-            txt, _w, f_sz, hid, col, ls_pt, exact_ls, align = spec
+            txt = spec[0]
+            f_sz = spec[2]
+            hid = spec[3]
+            col = spec[4]
+            ls_pt = spec[5]
+            exact_ls = spec[6]
+            align = spec[7]
+            is_bold = spec[8] if len(spec) > 8 else False
             i_ini = _indice_mas_cercano(x_ini)
             i_fin = _indice_mas_cercano(x_fin)
             span = max(1, i_fin - i_ini)
@@ -206,6 +214,9 @@ def _crear_tabla_formulario_fijo(
             color_el = OxmlElement("w:color")
             color_el.set(qn("w:val"), f"{rgb[0]:02X}{rgb[1]:02X}{rgb[2]:02X}")
             rPr.append(color_el)
+            if is_bold:
+                rPr.append(OxmlElement("w:b"))
+                rPr.append(OxmlElement("w:bCs"))
             if hid:
                 rPr.append(OxmlElement("w:vanish"))
             r.append(rPr)
@@ -273,10 +284,10 @@ def construir_certificacion(solo_cuerpo: bool = False) -> Path:
             (", el", 0.75, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
             ("{{ fecha_larga }}", 7.10, 11.0, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
         ]),
-        # Fila 4: Escribana
+        # Fila 4: Escribana (en negrita como el original)
         (0.92, WD_ROW_HEIGHT_RULE.EXACTLY, [
             ("por ante mí", 2.55, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
-            ("{{ escribana_nombre }}", 7.85, 11.0, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("{{ escribana_nombre }}", 7.85, 11.0, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT, True),
             ("Escribano/a autorizante", 4.40, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
         ]),
         # Fila 5: Carácter y Sede línea 1
@@ -294,9 +305,9 @@ def construir_certificacion(solo_cuerpo: bool = False) -> Path:
         (0.83, WD_ROW_HEIGHT_RULE.EXACTLY, [
             ("La certificación la/s siguiente/s persona/s de mi conocimiento personal, doy fe.-", 14.80, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
         ]),
-        # Fila 8: CUERPO DE COMPARECIENTES (SIEMPRE VISIBLE)
+        # Fila 8: CUERPO DE COMPARECIENTES (SIEMPRE VISIBLE, con negritas RichText en nombres y roles)
         (14.30, WD_ROW_HEIGHT_RULE.AT_LEAST, [
-            ("{{ texto_comparecientes }}", 14.80, 10.5, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.JUSTIFY),
+            ("{{r texto_comparecientes }}", 14.80, 10.5, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.JUSTIFY),
         ]),
         # Fila 9: Objeto línea 1
         (0.85, WD_ROW_HEIGHT_RULE.AT_LEAST, [
@@ -370,7 +381,7 @@ def construir_libro(incluir_cuerpo: bool = True) -> Path:
         p0 = doc.paragraphs[0]
         p0._element.getparent().remove(p0._element)
 
-    cuerpo_comp = "{{ texto_comparecientes }}" if incluir_cuerpo else ""
+    cuerpo_comp = "{{r texto_comparecientes }}" if incluir_cuerpo else ""
     obj_l1 = "{{ objeto_linea1 }}" if incluir_cuerpo else ""
     obj_l2 = "{{ objeto_linea2 }}" if incluir_cuerpo else ""
 
@@ -397,10 +408,10 @@ def construir_libro(incluir_cuerpo: bool = True) -> Path:
             ("de", 0.74, 11.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
             ("{{ anio }}", 1.60, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.CENTER),
         ]),
-        # Fila 4: Escribana l1
+        # Fila 4: Escribana l1 (SILVANA LORENA LOPEZ en negrita via RichText)
         (1.01, WD_ROW_HEIGHT_RULE.EXACTLY, [
             ("Ante mí notario/a autorizante", 5.85, 11.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
-            ("{{ escribana_libro_l1 }}", 8.74, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("{{r escribana_libro_l1 }}", 8.74, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
         ]),
         # Fila 5: Escribana l2 y sede
         (1.01, WD_ROW_HEIGHT_RULE.EXACTLY, [
@@ -534,16 +545,30 @@ def construir_constancia_tramite() -> Path:
         p0 = doc.paragraphs[0]
         p0._element.getparent().remove(p0._element)
 
+    def _agregar_runs_con_negritas(p, txt: str, font_name: str, size: float, bold_global: bool = False):
+        if bold_global:
+            r = p.add_run(txt)
+            r.font.name = font_name
+            r.font.size = Pt(size)
+            r.bold = True
+            return
+        for parte in re.split(r"(\*\*.*?\*\*)", txt):
+            if not parte:
+                continue
+            es_b = parte.startswith("**") and parte.endswith("**") and len(parte) > 4
+            contenido = parte[2:-2] if es_b else parte
+            r = p.add_run(contenido)
+            r.font.name = font_name
+            r.font.size = Pt(size)
+            r.bold = es_b
+
     def add_p(txt: str, size: float = 11.0, bold: bool = False, align=WD_ALIGN_PARAGRAPH.LEFT, sa: float = 4.0, ls: float = 1.15):
         p = doc.add_paragraph()
         p.alignment = align
         p.paragraph_format.space_before = Pt(0)
         p.paragraph_format.space_after = Pt(sa)
         p.paragraph_format.line_spacing = ls
-        r = p.add_run(txt)
-        r.font.name = "Times New Roman"
-        r.font.size = Pt(size)
-        r.bold = bold
+        _agregar_runs_con_negritas(p, txt, "Times New Roman", size, bold_global=bold)
         return p
 
     add_p("ESCRIBANÍA LÓPEZ", size=14, bold=True, align=WD_ALIGN_PARAGRAPH.CENTER, sa=2)
@@ -560,13 +585,13 @@ def construir_constancia_tramite() -> Path:
     )
 
     add_p(
-        "Por la presente JUSTIFICO que la documentación ORIGINAL correspondiente al {{ tipo_rodado_mayus }} Dominio: {{ dominio }}, Marca: {{ marca }}{% if tipo_vehiculo %}, Tipo: {{ tipo_vehiculo }}{% endif %}{% if modelo_vehiculo %}, Modelo: {{ modelo_vehiculo }}{% endif %}, ha quedado en esta ESCRIBANÍA - GESTORÍA a fin de gestionar la TRANSFERENCIA ante el {{ registro_seccional }}.",
+        "Por la presente **JUSTIFICO** que la documentación **ORIGINAL** correspondiente al **{{ tipo_rodado_mayus }} Dominio: {{ dominio }}, Marca: {{ marca }}{% if tipo_vehiculo %}, Tipo: {{ tipo_vehiculo }}{% endif %}{% if modelo_vehiculo %}, Modelo: {{ modelo_vehiculo }}{% endif %}**, ha quedado en esta ESCRIBANÍA - GESTORÍA a fin de gestionar la TRANSFERENCIA ante el {{ registro_seccional }}.",
         align=WD_ALIGN_PARAGRAPH.JUSTIFY,
         sa=10,
         ls=1.35,
     )
     add_p(
-        "A favor de: {{ texto_comprador }}.",
+        "A favor de: {{r texto_comprador }}.",
         align=WD_ALIGN_PARAGRAPH.JUSTIFY,
         sa=10,
         ls=1.35,
@@ -623,9 +648,15 @@ def _add_parrafo_justificado(doc: Document, texto: str, font_name: str = "Times 
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
     p.paragraph_format.space_after = Pt(6)
-    r = p.add_run(texto)
-    r.font.name = font_name
-    r.font.size = Pt(size)
+    for parte in re.split(r"(\*\*.*?\*\*)", texto):
+        if not parte:
+            continue
+        es_b = parte.startswith("**") and parte.endswith("**") and len(parte) > 4
+        contenido = parte[2:-2] if es_b else parte
+        r = p.add_run(contenido)
+        r.font.name = font_name
+        r.font.size = Pt(size)
+        r.bold = es_b
 
 
 def construir_comodato_estandar() -> Path:
@@ -633,21 +664,21 @@ def construir_comodato_estandar() -> Path:
     _add_titulo_contrato(doc, "CONTRATO DE COMODATO DE INMUEBLE")
 
     parrafos = [
-        "En la ciudad de {{ ciudad }}, Departamento de {{ departamento }}, Provincia de {{ provincia }}, República Argentina, {{ fecha_en_letras }}, entre {{ comodante_texto }}, en lo sucesivo {{ comodante_llamado }} \"{{ comodante_rol }}\", por una parte, y por la otra {{ comodatario_texto }}, en adelante {{ comodatario_llamado }} \"{{ comodatario_rol }}\", convienen en celebrar el presente CONTRATO DE COMODATO sujeto a las siguientes cláusulas y condiciones:",
-        "PRIMERA — OBJETO: {{ comodante_art }} {{ comodante_rol }} entrega en calidad de préstamo de uso gratuito {{ comodatario_al }} {{ comodatario_rol }} un inmueble ubicado en {{ direccion_inmueble }}, de la ciudad de {{ localidad_inmueble }}{% if adrema %}, inscripto en la Dirección General de Catastro bajo Adrema {{ adrema }}{% endif %}{% if descripcion_ambientes %}, que consta de los siguientes compartimientos: {{ descripcion_ambientes }}{% endif %}{% if inventario_muebles %}. Quedan incluidos en el presente comodato los siguientes bienes muebles y artefactos: {{ inventario_muebles }}, todo en normal estado de uso y conservación, debiendo restituirse en iguales condiciones{% endif %}.",
-        "SEGUNDA — PLAZO: El plazo de este comodato es de {{ plazo_letras }}, contados a partir del día {{ fecha_inicio_larga }}, por lo cual vencerá de pleno derecho y en forma automática el día {{ fecha_fin_larga }} a las 23:59 horas, sin necesidad de notificación ni interpelación judicial ni extrajudicial de ninguna naturaleza, y {{ comodatario_art }} {{ comodatario_rol }} deberá restituir EL INMUEBLE {{ comodante_al }} {{ comodante_rol }} al vencimiento del contrato, en un todo conforme con lo estipulado. Toda prórroga de este contrato debe ser convenida por escrito. No ejercida la prórroga, si {{ comodatario_art }} {{ comodatario_rol }} no entregara el inmueble en la fecha determinada, {{ comodante_art }} {{ comodante_rol }} sin requerimiento previo de ninguna naturaleza podrá proceder a tomar posesión del mismo sin perjuicio de los derechos legales que pueda reclamar con posterioridad. {{ comodante_art }} {{ comodante_rol }} se reserva el ejercicio del derecho previsto en el artículo 1539, inc. a) del Código Civil y Comercial de la Nación de exigir la restitución del inmueble antes del vencimiento del plazo, previa notificación con {{ preaviso_dias }} días de antelación, lo cual {{ comodatario_art }} {{ comodatario_rol }} acepta expresamente.",
-        "TERCERA — DESTINO: El inmueble cedido en comodato se destinará exclusivamente a {{ destino }}.",
-        "CUARTA — GRATUIDAD: El comodato se realiza en forma totalmente gratuita y sin contraprestación de ninguna naturaleza; no obstante, {{ comodatario_art }} {{ comodatario_rol }} se compromete al cuidado y conservación del inmueble.",
-        "QUINTA — SERVICIOS: {{ comodatario_art }} {{ comodatario_rol }} se obliga a abonar los servicios de {{ servicios_a_cargo }}, como asimismo a mantener el inmueble en buenas condiciones. Los comprobantes de pago de los servicios deberán ser entregados mensualmente {{ comodante_al }} {{ comodante_rol }}.",
-        "SEXTA — PROHIBICIÓN DE CAMBIO DE DESTINO: {{ comodatario_art }} {{ comodatario_rol }} no podrá dar al inmueble cedido otro destino que aquel para el cual se otorgó el uso y goce, siendo su incumplimiento causal de rescisión contractual.",
-        "SÉPTIMA — DECLARACIONES Y DAÑOS: {{ comodatario_art }} {{ comodatario_rol }} declara que recibe y acepta el inmueble de plena conformidad en buen estado de uso y conservación, comprometiéndose a mantenerlo en las mismas condiciones hasta la restitución del bien, salvo el natural desgaste producido por el buen uso y el transcurso del tiempo, cargando consecuentemente con los gastos que demande su buena conservación. {{ comodante_art }} {{ comodante_rol }} no se responsabiliza por los daños y perjuicios que se ocasionaren {{ comodatario_al }} {{ comodatario_rol }} en su persona, en los bienes de su pertenencia, personal o terceros que con o sin autorización de {{ comodatario_art }} {{ comodatario_rol }} frecuenten y/o ingresen al inmueble, como así tampoco como consecuencia de roturas, desperfectos en cañerías, cortocircuitos o por cualquier otra causa desde que {{ comodatario_art }} {{ comodatario_rol }} toma posesión del bien, asumiendo la totalidad de las responsabilidades durante el lapso de ocupación.",
-        "OCTAVA — MEJORAS: Queda prohibida toda modificación y/o mejora voluntaria en el inmueble salvo las autorizadas por {{ comodante_art }} {{ comodante_rol }} por escrito, las que quedarán en beneficio de la propiedad sin derecho a reembolso ni indemnización.",
-        "NOVENA — CARÁCTER PERSONAL: {{ comodatario_art }} {{ comodatario_rol }} no podrá dar en alquiler el inmueble, ni transferir, ceder, donar o permutar el presente contrato, y de ninguna manera podrá variar su carácter de PERSONAL E INTRANSFERIBLE.",
-        "DÉCIMA — RESTITUCIÓN Y MULTA: Al término de este contrato, {{ comodatario_art }} {{ comodatario_rol }} deberá restituir {{ comodante_al }} {{ comodante_rol }} EL INMUEBLE cedido por este acuerdo en el mismo estado de uso, conservación y funcionamiento en que le fuera entregado{% if pintado_a_nuevo %}, obligándose asimismo a entregarlo pintado a nuevo{% endif %}. En caso de incumplimiento en tiempo y forma de la obligación de restitución, {{ comodatario_art }} {{ comodatario_rol }} deberá abonar {{ comodante_al }} {{ comodante_rol }} una multa diaria de {{ multa_diaria_letras }} por cada día de demora en la entrega y hasta la efectiva y completa restitución del inmueble de conformidad de {{ comodante_art }} {{ comodante_rol }}.",
-        "DÉCIMA PRIMERA — MORA E INCUMPLIMIENTO: La mora se pacta de forma automática y de pleno derecho por el mero transcurso del tiempo, sin necesidad de interpelación judicial ni extrajudicial de ninguna naturaleza. En caso de incumplimiento de {{ comodatario_art }} {{ comodatario_rol }} a las obligaciones asumidas en este contrato y/o que la ley impone a su cargo, {{ comodante_art }} {{ comodante_rol }} podrá reclamar a su elección el cumplimiento o la resolución extrajudicial o judicial de este convenio y el desalojo inmediato del inmueble, con más los daños y perjuicios que correspondan.",
-        "DÉCIMA SEGUNDA — INSPECCIÓN: {{ comodante_art }} {{ comodante_rol }} podrá inspeccionar por sí o por terceros autorizados la propiedad objeto de este contrato a fin de comprobar el cumplimiento de las obligaciones a cargo de {{ comodatario_art }} {{ comodatario_rol }}.",
-        "{% if es_comercial %}DÉCIMA TERCERA — EXPLOTACIÓN COMERCIAL: Será a cargo exclusivo de {{ comodatario_art }} {{ comodatario_rol }} el pago de todas las tasas, impuestos y sumas que por cualquier concepto deban abonarse provenientes de la explotación comercial, desobligando expresamente {{ comodante_al }} {{ comodante_rol }} de cualquier reclamo derivado de la misma; a tales efectos {{ comodatario_art }} {{ comodatario_rol }} es {{ comodatario_unico }} responsable de los empleados o dependientes que emplee para el desarrollo de su actividad y se obliga a efectuar las correspondientes inscripciones ante ARCA (ex AFIP), D.G.R. Corrientes, Municipalidad y demás organismos pertinentes. {% endif %}JURISDICCIÓN Y DOMICILIOS: Para todos los efectos legales, judiciales o extrajudiciales emergentes de este contrato, las partes se someten a la jurisdicción del Juzgado Civil, Comercial, Laboral, Familia, Niñez, Adolescencia y de Paz de Santa Lucía, Corrientes, renunciando a cualquier otro fuero que pudiere corresponder, fijando sus domicilios especiales {{ comodante_art }} {{ comodante_rol }} en el indicado ut supra y {{ comodatario_art }} {{ comodatario_rol }} en el inmueble objeto de este contrato, en los cuales las notificaciones judiciales o extrajudiciales serán de plena validez.",
-        "EN PRUEBA DE CONFORMIDAD se firman {{ ejemplares_letras }} ejemplares de un mismo tenor y a un solo efecto en el lugar y fecha indicados en el encabezamiento.",
+        "En la ciudad de {{ ciudad }}, Departamento de {{ departamento }}, Provincia de {{ provincia }}, República Argentina, {{ fecha_en_letras }}, entre {{r comodante_texto }}, en lo sucesivo {{ comodante_llamado }} **\"{{ comodante_rol }}\"**, por una parte, y por la otra {{r comodatario_texto }}, en adelante {{ comodatario_llamado }} **\"{{ comodatario_rol }}\"**, convienen en celebrar el presente **CONTRATO DE COMODATO** sujeto a las siguientes cláusulas y condiciones:",
+        "**PRIMERA — OBJETO:** {{ comodante_art }} {{ comodante_rol }} entrega en calidad de préstamo de uso gratuito {{ comodatario_al }} {{ comodatario_rol }} un inmueble ubicado en {{ direccion_inmueble }}, de la ciudad de {{ localidad_inmueble }}{% if adrema %}, inscripto en la Dirección General de Catastro bajo Adrema {{ adrema }}{% endif %}{% if descripcion_ambientes %}, que consta de los siguientes compartimientos: {{ descripcion_ambientes }}{% endif %}{% if inventario_muebles %}. Quedan incluidos en el presente comodato los siguientes bienes muebles y artefactos: {{ inventario_muebles }}, todo en normal estado de uso y conservación, debiendo restituirse en iguales condiciones{% endif %}.",
+        "**SEGUNDA — PLAZO:** El plazo de este comodato es de {{ plazo_letras }}, contados a partir del día {{ fecha_inicio_larga }}, por lo cual vencerá de pleno derecho y en forma automática el día {{ fecha_fin_larga }} a las 23:59 horas, sin necesidad de notificación ni interpelación judicial ni extrajudicial de ninguna naturaleza, y {{ comodatario_art }} {{ comodatario_rol }} deberá restituir EL INMUEBLE {{ comodante_al }} {{ comodante_rol }} al vencimiento del contrato, en un todo conforme con lo estipulado. Toda prórroga de este contrato debe ser convenida por escrito. No ejercida la prórroga, si {{ comodatario_art }} {{ comodatario_rol }} no entregara el inmueble en la fecha determinada, {{ comodante_art }} {{ comodante_rol }} sin requerimiento previo de ninguna naturaleza podrá proceder a tomar posesión del mismo sin perjuicio de los derechos legales que pueda reclamar con posterioridad. {{ comodante_art }} {{ comodante_rol }} se reserva el ejercicio del derecho previsto en el artículo 1539, inc. a) del Código Civil y Comercial de la Nación de exigir la restitución del inmueble antes del vencimiento del plazo, previa notificación con {{ preaviso_dias }} días de antelación, lo cual {{ comodatario_art }} {{ comodatario_rol }} acepta expresamente.",
+        "**TERCERA — DESTINO:** El inmueble cedido en comodato se destinará exclusivamente a {{ destino }}.",
+        "**CUARTA — GRATUIDAD:** El comodato se realiza en forma totalmente gratuita y sin contraprestación de ninguna naturaleza; no obstante, {{ comodatario_art }} {{ comodatario_rol }} se compromete al cuidado y conservación del inmueble.",
+        "**QUINTA — SERVICIOS:** {{ comodatario_art }} {{ comodatario_rol }} se obliga a abonar los servicios de {{ servicios_a_cargo }}, como asimismo a mantener el inmueble en buenas condiciones. Los comprobantes de pago de los servicios deberán ser entregados mensualmente {{ comodante_al }} {{ comodante_rol }}.",
+        "**SEXTA — PROHIBICIÓN DE CAMBIO DE DESTINO:** {{ comodatario_art }} {{ comodatario_rol }} no podrá dar al inmueble cedido otro destino que aquel para el cual se otorgó el uso y goce, siendo su incumplimiento causal de rescisión contractual.",
+        "**SÉPTIMA — DECLARACIONES Y DAÑOS:** {{ comodatario_art }} {{ comodatario_rol }} declara que recibe y acepta el inmueble de plena conformidad en buen estado de uso y conservación, comprometiéndose a mantenerlo en las mismas condiciones hasta la restitución del bien, salvo el natural desgaste producido por el buen uso y el transcurso del tiempo, cargando consecuentemente con los gastos que demande su buena conservación. {{ comodante_art }} {{ comodante_rol }} no se responsabiliza por los daños y perjuicios que se ocasionaren {{ comodatario_al }} {{ comodatario_rol }} en su persona, en los bienes de su pertenencia, personal o terceros que con o sin autorización de {{ comodatario_art }} {{ comodatario_rol }} frecuenten y/o ingresen al inmueble, como así tampoco como consecuencia de roturas, desperfectos en cañerías, cortocircuitos o por cualquier otra causa desde que {{ comodatario_art }} {{ comodatario_rol }} toma posesión del bien, asumiendo la totalidad de las responsabilidades durante el lapso de ocupación.",
+        "**OCTAVA — MEJORAS:** Queda prohibida toda modificación y/o mejora voluntaria en el inmueble salvo las autorizadas por {{ comodante_art }} {{ comodante_rol }} por escrito, las que quedarán en beneficio de la propiedad sin derecho a reembolso ni indemnización.",
+        "**NOVENA — CARÁCTER PERSONAL:** {{ comodatario_art }} {{ comodatario_rol }} no podrá dar en alquiler el inmueble, ni transferir, ceder, donar o permutar el presente contrato, y de ninguna manera podrá variar su carácter de PERSONAL E INTRANSFERIBLE.",
+        "**DÉCIMA — RESTITUCIÓN Y MULTA:** Al término de este contrato, {{ comodatario_art }} {{ comodatario_rol }} deberá restituir {{ comodante_al }} {{ comodante_rol }} EL INMUEBLE cedido por este acuerdo en el mismo estado de uso, conservación y funcionamiento en que le fuera entregado{% if pintado_a_nuevo %}, obligándose asimismo a entregarlo pintado a nuevo{% endif %}. En caso de incumplimiento en tiempo y forma de la obligación de restitución, {{ comodatario_art }} {{ comodatario_rol }} deberá abonar {{ comodante_al }} {{ comodante_rol }} una multa diaria de {{ multa_diaria_letras }} por cada día de demora en la entrega y hasta la efectiva y completa restitución del inmueble de conformidad de {{ comodante_art }} {{ comodante_rol }}.",
+        "**DÉCIMA PRIMERA — MORA E INCUMPLIMIENTO:** La mora se pacta de forma automática y de pleno derecho por el mero transcurso del tiempo, sin necesidad de interpelación judicial ni extrajudicial de ninguna naturaleza. En caso de incumplimiento de {{ comodatario_art }} {{ comodatario_rol }} a las obligaciones asumidas en este contrato y/o que la ley impone a su cargo, {{ comodante_art }} {{ comodante_rol }} podrá reclamar a su elección el cumplimiento o la resolución extrajudicial o judicial de este convenio y el desalojo inmediato del inmueble, con más los daños y perjuicios que correspondan.",
+        "**DÉCIMA SEGUNDA — INSPECCIÓN:** {{ comodante_art }} {{ comodante_rol }} podrá inspeccionar por sí o por terceros autorizados la propiedad objeto de este contrato a fin de comprobar el cumplimiento de las obligaciones a cargo de {{ comodatario_art }} {{ comodatario_rol }}.",
+        "{% if es_comercial %}**DÉCIMA TERCERA — EXPLOTACIÓN COMERCIAL:** Será a cargo exclusivo de {{ comodatario_art }} {{ comodatario_rol }} el pago de todas las tasas, impuestos y sumas que por cualquier concepto deban abonarse provenientes de la explotación comercial, desobligando expresamente {{ comodante_al }} {{ comodante_rol }} de cualquier reclamo derivado de la misma; a tales efectos {{ comodatario_art }} {{ comodatario_rol }} es {{ comodatario_unico }} responsable de los empleados o dependientes que emplee para el desarrollo de su actividad y se obliga a efectuar las correspondientes inscripciones ante ARCA (ex AFIP), D.G.R. Corrientes, Municipalidad y demás organismos pertinentes. {% endif %}**JURISDICCIÓN Y DOMICILIOS:** Para todos los efectos legales, judiciales o extrajudiciales emergentes de este contrato, las partes se someten a la jurisdicción del Juzgado Civil, Comercial, Laboral, Familia, Niñez, Adolescencia y de Paz de Santa Lucía, Corrientes, renunciando a cualquier otro fuero que pudiere corresponder, fijando sus domicilios especiales {{ comodante_art }} {{ comodante_rol }} en el indicado ut supra y {{ comodatario_art }} {{ comodatario_rol }} en el inmueble objeto de este contrato, en los cuales las notificaciones judiciales o extrajudiciales serán de plena validez.",
+        "**EN PRUEBA DE CONFORMIDAD** se firman {{ ejemplares_letras }} ejemplares de un mismo tenor y a un solo efecto en el lugar y fecha indicados en el encabezamiento.",
     ]
     for txt in parrafos:
         _add_parrafo_justificado(doc, txt)
@@ -662,28 +693,28 @@ def construir_comodato_la_unica() -> Path:
     _add_titulo_contrato(doc, "COMODATO DE INMUEBLE CON PLAZO", font_name="Arial", size=12.0)
 
     parrafos = [
-        "Entre {{ comodante_texto }}, por una parte, en adelante {{ comodante_art }} {{ comodante_rol }}, y {{ comodatario_texto }}, por la otra, en adelante {{ comodatario_art }} {{ comodatario_rol }}, y en conjunto LAS PARTES, teniendo en cuenta los siguientes ANTECEDENTES:",
+        "Entre {{r comodante_texto }}, por una parte, en adelante **{{ comodante_art }} {{ comodante_rol }}**, y {{r comodatario_texto }}, por la otra, en adelante **{{ comodatario_art }} {{ comodatario_rol }}**, y en conjunto LAS PARTES, teniendo en cuenta los siguientes ANTECEDENTES:",
         "1) {{ comodante_art }} {{ comodante_rol }} es titular dominial de un inmueble ubicado en {{ direccion_inmueble }}, de la ciudad de {{ localidad_inmueble }} (en lo sucesivo, EL INMUEBLE);",
         "2) EL INMUEBLE no es sede de la vivienda familiar de {{ comodante_art }} {{ comodante_rol }} ni recae sobre EL INMUEBLE ninguna restricción o impedimento para celebrar este contrato;",
         "3) {{ comodatario_art }} {{ comodatario_rol }} necesita un inmueble de las características, funcionalidad, dimensiones y destino similares a EL INMUEBLE para {{ destino }};",
         "4) {{ comodante_art }} {{ comodante_rol }} y {{ comodatario_art }} {{ comodatario_rol }} convienen en la cesión del uso gratuito de EL INMUEBLE por un plazo determinado y sujeto a las estipulaciones de este acuerdo;",
         "5) Es condición esencial de este acuerdo que {{ comodatario_art }} {{ comodatario_rol }} use EL INMUEBLE exclusivamente para el destino previsto y lo restituya al finalizar el plazo por el cual se concede su uso.",
         "En consecuencia, teniendo en cuenta los ANTECEDENTES precedentes, LAS PARTES han decidido acordar este Contrato de Comodato que se sujeta a los términos y cláusulas siguientes:",
-        "PRIMERA. OBJETO: {{ comodante_art }} {{ comodante_rol }} cede y entrega EL INMUEBLE {{ comodatario_al }} {{ comodatario_rol }} en carácter de comodato para su uso gratuito.{% if descripcion_ambientes %} El mismo consiste en: {{ descripcion_ambientes }}.{% endif %}{% if capacidad_maxima_personas %} Capacidad máxima acreditada para {{ capacidad_maxima_personas }} personas.{% endif %}{% if inventario_muebles %} Forman parte de EL INMUEBLE los siguientes muebles, artefactos y accesorios: {{ inventario_muebles }}, en perfecto estado de uso, aseo y conservación, que se entregan con él y deberán restituirse al concluir este contrato.{% endif %}",
-        "SEGUNDA. ESTADO DE USO Y CONSERVACIÓN: EL INMUEBLE se encuentra en excelente estado de uso, aseo y conservación, con todos los servicios domiciliarios en buen estado de suministro, conexión y funcionamiento, y libre de todo ocupante. {{ comodatario_art }} {{ comodatario_rol }} conoce antes de ahora EL INMUEBLE por haberlo visitado con anterioridad, lo acepta y recibe en este acto en el estado descripto y de conformidad, sirviendo este acuerdo de suficiente recibo, y se compromete a utilizarlo para el destino indicado y cumplir con todas las obligaciones de este acuerdo.",
-        "TERCERA. DESTINO: {{ comodatario_art }} {{ comodatario_rol }} debe utilizar el espacio otorgado en comodato exclusivamente para {{ destino }} y no podrá darle total ni parcialmente ningún otro destino, uso ni finalidad.",
-        "CUARTA. PLAZO: El plazo de este comodato es de {{ plazo_letras }}, contados a partir del día {{ fecha_inicio_barra }}, por lo cual vencerá de pleno derecho y en forma automática el día {{ fecha_fin_barra }} a las 23:59 horas, sin necesidad de notificación ni interpelación judicial ni extrajudicial de ninguna naturaleza, debiendo {{ comodatario_art }} {{ comodatario_rol }} restituir EL INMUEBLE {{ comodante_al }} {{ comodante_rol }} al vencimiento. Toda prórroga debe ser convenida por escrito entre LAS PARTES. {{ comodante_art }} {{ comodante_rol }} se reserva el ejercicio del derecho previsto en el art. 1539, inc. a) del Código Civil y Comercial de la Nación (restitución anticipada sin justa causa), lo cual {{ comodatario_art }} {{ comodatario_rol }} acepta expresamente. Se deja expresa constancia de que {{ comodatario_art }} {{ comodatario_rol }} no guarda con {{ comodante_art }} {{ comodante_rol }} y/o su familia ningún tipo de relación laboral ni de dependencia.",
-        "QUINTA. GRATUIDAD: La cesión de uso de EL INMUEBLE acordada en este contrato es gratuita y sin contraprestación alguna, con excepción de lo establecido en la cláusula séptima.",
-        "SEXTA. OBLIGACIÓN DE CONSERVACIÓN: {{ comodatario_art }} {{ comodatario_rol }} debe cuidar y conservar EL INMUEBLE y usarlo con prudencia y diligencia, siendo a su cargo todos los gastos por reparaciones, roturas, daños y deterioros ocasionados por su uso, excepto el natural desgaste por el buen uso y el transcurso del tiempo. {{ comodante_art }} {{ comodante_rol }} podrá inspeccionar EL INMUEBLE por sí o por terceros autorizados en días hábiles de 08:00 a 20:00 horas.",
-        "SÉPTIMA. GASTOS: Todos los gastos y costos de los servicios públicos ({{ servicios_a_cargo }}) devengados durante la vigencia de este contrato son a cargo exclusivo de {{ comodatario_art }} {{ comodatario_rol }}. Los gastos y expensas extraordinarias son a cargo exclusivo de {{ comodante_art }} {{ comodante_rol }}.",
-        "OCTAVA. PROHIBICIÓN DE CESIÓN: {{ comodatario_art }} {{ comodatario_rol }} no podrá alquilar, dar en comodato, ceder ni prestar EL INMUEBLE a ningún tercero ni por ningún título, sea en forma parcial o total.",
-        "NOVENA. PROHIBICIÓN DE MEJORAS: {{ comodatario_art }} {{ comodatario_rol }} no podrá realizar mejoras ni reformas de ningún tipo sin la conformidad previa y por escrito de {{ comodante_art }} {{ comodante_rol }}. Toda mejora realizada en infracción quedará en beneficio de EL INMUEBLE sin derecho a reembolso ni indemnización.",
-        "DÉCIMA. RESTITUCIÓN Y MULTA: Al término de este contrato, {{ comodatario_art }} {{ comodatario_rol }} deberá restituir EL INMUEBLE en el mismo estado de uso, conservación y funcionamiento en que le fuera entregado{% if pintado_a_nuevo %}, obligándose también a entregarlo pintado a nuevo{% endif %}. Solo podrá tenerse por eficaz la restitución por escrito emanado de {{ comodante_art }} {{ comodante_rol }}. En caso de incumplimiento, deberá abonar una multa diaria de {{ multa_diaria_letras }} por cada día de demora hasta la efectiva y completa restitución.",
-        "DÉCIMA PRIMERA. MORA: La mora se pacta de forma automática y de pleno derecho por el mero transcurso del tiempo, sin necesidad de interpelación judicial ni extrajudicial.",
-        "DÉCIMA SEGUNDA. NORMA ACLARATORIA: Cuando en este acuerdo se hace referencia a EL INMUEBLE, se comprende EL INMUEBLE propiamente dicho y todos los muebles, artefactos y accesorios entregados junto con él.",
-        "DÉCIMA TERCERA. DOMICILIOS: LAS PARTES constituyen domicilios especiales en los indicados en el encabezamiento{% if comodatario_contacto %}, declarando {{ comodatario_art }} {{ comodatario_rol }} como domicilio electrónico y contacto: {{ comodatario_contacto }}{% endif %}.",
-        "DÉCIMA CUARTA. JURISDICCIÓN: Para cualquier controversia derivada de este contrato, LAS PARTES se someten a la jurisdicción del Juzgado de Paz de la ciudad de Santa Lucía, Corrientes, con renuncia a cualquier otro fuero.",
-        "En prueba de plena conformidad, se firman {{ ejemplares_letras }} ejemplares de un mismo tenor y a un solo efecto, en la ciudad de {{ ciudad }}, Departamento de {{ departamento }}, Provincia de {{ provincia }}, {{ fecha_en_letras }}.",
+        "**PRIMERA. OBJETO:** {{ comodante_art }} {{ comodante_rol }} cede y entrega EL INMUEBLE {{ comodatario_al }} {{ comodatario_rol }} en carácter de comodato para su uso gratuito.{% if descripcion_ambientes %} El mismo consiste en: {{ descripcion_ambientes }}.{% endif %}{% if capacidad_maxima_personas %} Capacidad máxima acreditada para {{ capacidad_maxima_personas }} personas.{% endif %}{% if inventario_muebles %} Forman parte de EL INMUEBLE los siguientes muebles, artefactos y accesorios: {{ inventario_muebles }}, en perfecto estado de uso, aseo y conservación, que se entregan con él y deberán restituirse al concluir este contrato.{% endif %}",
+        "**SEGUNDA. ESTADO DE USO Y CONSERVACIÓN:** EL INMUEBLE se encuentra en excelente estado de uso, aseo y conservación, con todos los servicios domiciliarios en buen estado de suministro, conexión y funcionamiento, y libre de todo ocupante. {{ comodatario_art }} {{ comodatario_rol }} conoce antes de ahora EL INMUEBLE por haberlo visitado con anterioridad, lo acepta y recibe en este acto en el estado descripto y de conformidad, sirviendo este acuerdo de suficiente recibo, y se compromete a utilizarlo para el destino indicado y cumplir con todas las obligaciones de este acuerdo.",
+        "**TERCERA. DESTINO:** {{ comodatario_art }} {{ comodatario_rol }} debe utilizar el espacio otorgado en comodato exclusivamente para {{ destino }} y no podrá darle total ni parcialmente ningún otro destino, uso ni finalidad.",
+        "**CUARTA. PLAZO:** El plazo de este comodato es de {{ plazo_letras }}, contados a partir del día {{ fecha_inicio_barra }}, por lo cual vencerá de pleno derecho y en forma automática el día {{ fecha_fin_barra }} a las 23:59 horas, sin necesidad de notificación ni interpelación judicial ni extrajudicial de ninguna naturaleza, debiendo {{ comodatario_art }} {{ comodatario_rol }} restituir EL INMUEBLE {{ comodante_al }} {{ comodante_rol }} al vencimiento. Toda prórroga debe ser convenida por escrito entre LAS PARTES. {{ comodante_art }} {{ comodante_rol }} se reserva el ejercicio del derecho previsto en el art. 1539, inc. a) del Código Civil y Comercial de la Nación (restitución anticipada sin justa causa), lo cual {{ comodatario_art }} {{ comodatario_rol }} acepta expresamente. Se deja expresa constancia de que {{ comodatario_art }} {{ comodatario_rol }} no guarda con {{ comodante_art }} {{ comodante_rol }} y/o su familia ningún tipo de relación laboral ni de dependencia.",
+        "**QUINTA. GRATUIDAD:** La cesión de uso de EL INMUEBLE acordada en este contrato es gratuita y sin contraprestación alguna, con excepción de lo establecido en la cláusula séptima.",
+        "**SEXTA. OBLIGACIÓN DE CONSERVACIÓN:** {{ comodatario_art }} {{ comodatario_rol }} debe cuidar y conservar EL INMUEBLE y usarlo con prudencia y diligencia, siendo a su cargo todos los gastos por reparaciones, roturas, daños y deterioros ocasionados por su uso, excepto el natural desgaste por el buen uso y el transcurso del tiempo. {{ comodante_art }} {{ comodante_rol }} podrá inspeccionar EL INMUEBLE por sí o por terceros autorizados en días hábiles de 08:00 a 20:00 horas.",
+        "**SÉPTIMA. GASTOS:** Todos los gastos y costos de los servicios públicos ({{ servicios_a_cargo }}) devengados durante la vigencia de este contrato son a cargo exclusivo de {{ comodatario_art }} {{ comodatario_rol }}. Los gastos y expensas extraordinarias son a cargo exclusivo de {{ comodante_art }} {{ comodante_rol }}.",
+        "**OCTAVA. PROHIBICIÓN DE CESIÓN:** {{ comodatario_art }} {{ comodatario_rol }} no podrá alquilar, dar en comodato, ceder ni prestar EL INMUEBLE a ningún tercero ni por ningún título, sea en forma parcial o total.",
+        "**NOVENA. PROHIBICIÓN DE MEJORAS:** {{ comodatario_art }} {{ comodatario_rol }} no podrá realizar mejoras ni reformas de ningún tipo sin la conformidad previa y por escrito de {{ comodante_art }} {{ comodante_rol }}. Toda mejora realizada en infracción quedará en beneficio de EL INMUEBLE sin derecho a reembolso ni indemnización.",
+        "**DÉCIMA. RESTITUCIÓN Y MULTA:** Al término de este contrato, {{ comodatario_art }} {{ comodatario_rol }} deberá restituir EL INMUEBLE en el mismo estado de uso, conservación y funcionamiento en que le fuera entregado{% if pintado_a_nuevo %}, obligándose también a entregarlo pintado a nuevo{% endif %}. Solo podrá tenerse por eficaz la restitución por escrito emanado de {{ comodante_art }} {{ comodante_rol }}. En caso de incumplimiento, deberá abonar una multa diaria de {{ multa_diaria_letras }} por cada día de demora hasta la efectiva y completa restitución.",
+        "**DÉCIMA PRIMERA. MORA:** La mora se pacta de forma automática y de pleno derecho por el mero transcurso del tiempo, sin necesidad de interpelación judicial ni extrajudicial.",
+        "**DÉCIMA SEGUNDA. NORMA ACLARATORIA:** Cuando en este acuerdo se hace referencia a EL INMUEBLE, se comprende EL INMUEBLE propiamente dicho y todos los muebles, artefactos y accesorios entregados junto con él.",
+        "**DÉCIMA TERCERA. DOMICILIOS:** LAS PARTES constituyen domicilios especiales en los indicados en el encabezamiento{% if comodatario_contacto %}, declarando {{ comodatario_art }} {{ comodatario_rol }} como domicilio electrónico y contacto: {{ comodatario_contacto }}{% endif %}.",
+        "**DÉCIMA CUARTA. JURISDICCIÓN:** Para cualquier controversia derivada de este contrato, LAS PARTES se someten a la jurisdicción del Juzgado de Paz de la ciudad de Santa Lucía, Corrientes, con renuncia a cualquier otro fuero.",
+        "**En prueba de plena conformidad**, se firman {{ ejemplares_letras }} ejemplares de un mismo tenor y a un solo efecto, en la ciudad de {{ ciudad }}, Departamento de {{ departamento }}, Provincia de {{ provincia }}, {{ fecha_en_letras }}.",
     ]
     for txt in parrafos:
         _add_parrafo_justificado(doc, txt, font_name="Arial", size=11.0)
@@ -699,25 +730,25 @@ def construir_locacion(es_comercial: bool = False) -> Path:
     _add_titulo_contrato(doc, titulo, size=12.5)
 
     parrafos = [
-        "En la localidad de {{ ciudad }}, Departamento de {{ departamento }}, Provincia de {{ provincia }}, República Argentina, {{ fecha_en_letras }}, entre {{ locador_texto }}, en adelante {{ locador_denominado }} \"{{ locador_rol }}\", y por la otra parte {{ locatario_texto }}, en adelante {{ locatario_denominado }} \"{{ locatario_rol }}\", convienen en celebrar el presente " + titulo + ", el que se regirá por las siguientes cláusulas y condiciones, por el Código Civil y Comercial de la Nación con las modificaciones introducidas por el DNU N° 70/2023 y demás normas vigentes aplicables en la materia:",
-        "PRIMERA — OBJETO: {{ locador_art }} {{ locador_rol }} da en locación {{ locatario_al }} {{ locatario_rol }}, quien acepta, el inmueble ubicado en {{ direccion_inmueble }}, de la localidad de {{ localidad_inmueble }}{% if manzana_lote %}, individualizado en {{ manzana_lote }}{% endif %}{% if descripcion_ambientes %}, que consta de: {{ descripcion_ambientes }}{% endif %}{% if inventario_muebles %}. Quedan incluidos en el arrendamiento los siguientes bienes muebles y artefactos: {{ inventario_muebles }}{% endif %}{% if adrema %}. Inscripto en la Dirección General de Catastro bajo Adrema {{ adrema }}{% endif %}. El inmueble locado se entrega en buen estado de conservación, instalación y funcionamiento, y {{ locatario_art }} {{ locatario_rol }} al reintegrarlo deberá hacerlo en iguales condiciones.",
-        "SEGUNDA — PRECIO Y AJUSTE: Por la locación las partes convienen un canon locativo mensual de {{ canon_letras }}, durante los primeros {{ periodo_inicial_letras }} meses iniciales de locación. El canon locativo mensual se ajustará {{ ajuste_adverbio }}, conforme al artículo 1199 del Código Civil y Comercial de la Nación modificado por el artículo 257 del DNU N° 70/2023, según el índice {{ indice_ajuste }}; para ello {{ locador_art }} {{ locador_rol }} realizará el cálculo indexatorio con una anticipación no menor a cinco (5) días al vencimiento de cada período {{ ajuste_adjetivo }} del contrato, informando el nuevo valor {{ locatario_al }} {{ locatario_rol }} en el domicilio objeto de este contrato o vía WhatsApp. El alquiler pactado será abonado por mes adelantado del 01 al 10 de cada mes {{ forma_pago }}.",
-        "TERCERA — PLAZO Y RESCISIÓN: a) PLAZO: El plazo de la locación se fija por el término de {{ plazo_letras }}, comenzando su vigencia el día {{ fecha_inicio_larga }} y venciendo en consecuencia el día {{ fecha_fin_larga }}, pudiendo ser prorrogado de común acuerdo entre las partes hecho por escrito. b) RESCISIÓN ANTICIPADA: Según lo dispuesto en el artículo 1221 del Código Civil y Comercial, {{ locatario_art }} {{ locatario_rol }} tiene la facultad de resolución anticipada y podrá ejercerla en cualquier momento, abonando el equivalente al diez por ciento (10%) del saldo del canon locativo futuro calculado desde la fecha de la notificación hasta la fecha de finalización pactada, obligándose a preavisar en forma fehaciente con una anticipación mínima de treinta (30) días corridos conforme al artículo 1011 del CCCN. c) RESCISIÓN POR PARTE DE {{ locador_art }} {{ locador_rol }}: Podrá resolver el contrato por falta de pago de un mes de locación, cambio de destino o uso irregular (art. 1205 CCCN), falta de conservación o abandono, o cualquier otro incumplimiento, previa intimación de pago por el plazo de diez (10) días corridos (art. 1222 CCCN). d) FINALIZACIÓN: Al vencimiento del plazo será obligación de {{ locatario_art }} {{ locatario_rol }} restituir el inmueble locado sin interpelación alguna; caso contrario deberá pagar como cláusula penal el diez por ciento (10%) del alquiler por día de demora, exigible por procedimiento judicial ejecutivo, con mora automática.",
-        "CUARTA — MORA EN EL PAGO: Sin perjuicio de lo estipulado en la cláusula precedente, si los alquileres no se abonaren en el lugar y fecha indicados, {{ locatario_art }} {{ locatario_rol }} abonará {{ locador_al }} {{ locador_rol }} una multa penal del dos por ciento (2%) del monto del alquiler por cada día de demora, pudiendo {{ locador_art }} {{ locador_rol }} no recibir el pago del alquiler si no se cancela también el recargo por atraso.",
-        "QUINTA — VENCIMIENTO DEL PLAZO: Vencido el plazo de locación, {{ locatario_art }} {{ locatario_rol }} deberá reintegrar la tenencia del inmueble en buen estado de funcionamiento, libre de ocupantes, efectos o instalaciones que le pertenezcan.",
-        "SEXTA — DESTINO: El inmueble locado será destinado exclusivamente a {{ destino }}, no pudiendo darle otro destino exista o no perjuicio material o potencial para {{ locador_art }} {{ locador_rol }}.",
-        "SÉPTIMA — DECLARACIONES Y DAÑOS: {{ locatario_art }} {{ locatario_rol }} declara que recibe y acepta el inmueble de plena conformidad en buen estado de uso y conservación, comprometiéndose a mantenerlo en las mismas condiciones salvo el natural desgaste por el buen uso y el transcurso del tiempo. {{ locador_art }} {{ locador_rol }} no se responsabiliza por los daños y perjuicios que se ocasionaren {{ locatario_al }} {{ locatario_rol }} o a terceros que ingresen al inmueble durante la ocupación.",
-        "OCTAVA — MEJORAS: Queda prohibida toda modificación y/o mejora voluntaria en el inmueble locado salvo las autorizadas por {{ locador_art }} {{ locador_rol }} por escrito, las que quedarán en beneficio de la propiedad.",
-        "NOVENA — CARÁCTER PERSONAL: {{ locatario_art }} {{ locatario_rol }} no podrá subarrendar total o parcialmente el inmueble, ni transferir, ceder, donar o permutar la presente locación, salvo conformidad previa y expresa dada por escrito por {{ locador_art }} {{ locador_rol }}.",
-        "DÉCIMA — INSPECCIÓN: {{ locador_art }} {{ locador_rol }} podrá inspeccionar por sí o por terceros autorizados la propiedad locada, dando aviso previo con cuarenta y ocho (48) horas de anticipación.",
-        "DÉCIMA PRIMERA — CARGAS Y SERVICIOS: Son a cargo de {{ locatario_art }} {{ locatario_rol }} los servicios de {{ servicios_a_cargo }}, debiendo entregar mensualmente los comprobantes de pago junto con el alquiler." + (
+        "En la localidad de {{ ciudad }}, Departamento de {{ departamento }}, Provincia de {{ provincia }}, República Argentina, {{ fecha_en_letras }}, entre {{r locador_texto }}, en adelante {{ locador_denominado }} **\"{{ locador_rol }}\"**, y por la otra parte {{r locatario_texto }}, en adelante {{ locatario_denominado }} **\"{{ locatario_rol }}\"**, convienen en celebrar el presente **" + titulo + "**, el que se regirá por las siguientes cláusulas y condiciones, por el Código Civil y Comercial de la Nación con las modificaciones introducidas por el DNU N° 70/2023 y demás normas vigentes aplicables en la materia:",
+        "**PRIMERA — OBJETO:** {{ locador_art }} {{ locador_rol }} da en locación {{ locatario_al }} {{ locatario_rol }}, quien acepta, el inmueble ubicado en {{ direccion_inmueble }}, de la localidad de {{ localidad_inmueble }}{% if manzana_lote %}, individualizado en {{ manzana_lote }}{% endif %}{% if descripcion_ambientes %}, que consta de: {{ descripcion_ambientes }}{% endif %}{% if inventario_muebles %}. Quedan incluidos en el arrendamiento los siguientes bienes muebles y artefactos: {{ inventario_muebles }}{% endif %}{% if adrema %}. Inscripto en la Dirección General de Catastro bajo Adrema {{ adrema }}{% endif %}. El inmueble locado se entrega en buen estado de conservación, instalación y funcionamiento, y {{ locatario_art }} {{ locatario_rol }} al reintegrarlo deberá hacerlo en iguales condiciones.",
+        "**SEGUNDA — PRECIO Y AJUSTE:** Por la locación las partes convienen un canon locativo mensual de {{ canon_letras }}, durante los primeros {{ periodo_inicial_letras }} meses iniciales de locación. El canon locativo mensual se ajustará {{ ajuste_adverbio }}, conforme al artículo 1199 del Código Civil y Comercial de la Nación modificado por el artículo 257 del DNU N° 70/2023, según el índice {{ indice_ajuste }}; para ello {{ locador_art }} {{ locador_rol }} realizará el cálculo indexatorio con una anticipación no menor a cinco (5) días al vencimiento de cada período {{ ajuste_adjetivo }} del contrato, informando el nuevo valor {{ locatario_al }} {{ locatario_rol }} en el domicilio objeto de este contrato o vía WhatsApp. El alquiler pactado será abonado por mes adelantado del 01 al 10 de cada mes {{ forma_pago }}.",
+        "**TERCERA — PLAZO Y RESCISIÓN:** a) PLAZO: El plazo de la locación se fija por el término de {{ plazo_letras }}, comenzando su vigencia el día **{{ fecha_inicio_larga }}** y venciendo en consecuencia el día **{{ fecha_fin_larga }}**, pudiendo ser prorrogado de común acuerdo entre las partes hecho por escrito. b) RESCISIÓN ANTICIPADA: Según lo dispuesto en el artículo 1221 del Código Civil y Comercial, {{ locatario_art }} {{ locatario_rol }} tiene la facultad de resolución anticipada y podrá ejercerla en cualquier momento, abonando el equivalente al diez por ciento (10%) del saldo del canon locativo futuro calculado desde la fecha de la notificación hasta la fecha de finalización pactada, obligándose a preavisar en forma fehaciente con una anticipación mínima de treinta (30) días corridos conforme al artículo 1011 del CCCN. c) RESCISIÓN POR PARTE DE {{ locador_art }} {{ locador_rol }}: Podrá resolver el contrato por falta de pago de un mes de locación, cambio de destino o uso irregular (art. 1205 CCCN), falta de conservación o abandono, o cualquier otro incumplimiento, previa intimación de pago por el plazo de diez (10) días corridos (art. 1222 CCCN). d) FINALIZACIÓN: Al vencimiento del plazo será obligación de {{ locatario_art }} {{ locatario_rol }} restituir el inmueble locado sin interpelación alguna; caso contrario deberá pagar como cláusula penal el diez por ciento (10%) del alquiler por día de demora, exigible por procedimiento judicial ejecutivo, con mora automática.",
+        "**CUARTA — MORA EN EL PAGO:** Sin perjuicio de lo estipulado en la cláusula precedente, si los alquileres no se abonaren en el lugar y fecha indicados, {{ locatario_art }} {{ locatario_rol }} abonará {{ locador_al }} {{ locador_rol }} una multa penal del dos por ciento (2%) del monto del alquiler por cada día de demora, pudiendo {{ locador_art }} {{ locador_rol }} no recibir el pago del alquiler si no se cancela también el recargo por atraso.",
+        "**QUINTA — VENCIMIENTO DEL PLAZO:** Vencido el plazo de locación, {{ locatario_art }} {{ locatario_rol }} deberá reintegrar la tenencia del inmueble en buen estado de funcionamiento, libre de ocupantes, efectos o instalaciones que le pertenezcan.",
+        "**SEXTA — DESTINO:** El inmueble locado será destinado exclusivamente a {{ destino }}, no pudiendo darle otro destino exista o no perjuicio material o potencial para {{ locador_art }} {{ locador_rol }}.",
+        "**SÉPTIMA — DECLARACIONES Y DAÑOS:** {{ locatario_art }} {{ locatario_rol }} declara que recibe y acepta el inmueble de plena conformidad en buen estado de uso y conservación, comprometiéndose a mantenerlo en las mismas condiciones salvo el natural desgaste por el buen uso y el transcurso del tiempo. {{ locador_art }} {{ locador_rol }} no se responsabiliza por los daños y perjuicios que se ocasionaren {{ locatario_al }} {{ locatario_rol }} o a terceros que ingresen al inmueble durante la ocupación.",
+        "**OCTAVA — MEJORAS:** Queda prohibida toda modificación y/o mejora voluntaria en el inmueble locado salvo las autorizadas por {{ locador_art }} {{ locador_rol }} por escrito, las que quedarán en beneficio de la propiedad.",
+        "**NOVENA — CARÁCTER PERSONAL:** {{ locatario_art }} {{ locatario_rol }} no podrá subarrendar total o parcialmente el inmueble, ni transferir, ceder, donar o permutar la presente locación, salvo conformidad previa y expresa dada por escrito por {{ locador_art }} {{ locador_rol }}.",
+        "**DÉCIMA — INSPECCIÓN:** {{ locador_art }} {{ locador_rol }} podrá inspeccionar por sí o por terceros autorizados la propiedad locada, dando aviso previo con cuarenta y ocho (48) horas de anticipación.",
+        "**DÉCIMA PRIMERA — CARGAS Y SERVICIOS:** Son a cargo de {{ locatario_art }} {{ locatario_rol }} los servicios de {{ servicios_a_cargo }}, debiendo entregar mensualmente los comprobantes de pago junto con el alquiler." + (
             " También serán a cargo exclusivo de {{ locatario_art }} {{ locatario_rol }} todas las tasas, impuestos y obligaciones derivadas de la explotación comercial, empleados e inscripciones ante ARCA (ex AFIP), D.G.R. Corrientes y Municipalidad, desobligando expresamente {{ locador_al }} {{ locador_rol }}."
             if es_comercial else ""
         ),
-        "DÉCIMA SEGUNDA — ACTOS EXCLUSIVAMENTE ESCRITOS: Ambas partes declaran y se obligan a que todos los actos jurídicos, prórrogas o modificaciones únicamente se perfeccionarán por escrito y firmados por las partes.",
-        "{% if tiene_garante %}DÉCIMA TERCERA — GARANTÍA: En garantía del pago inmediato de todas las obligaciones de {{ locatario_art }} {{ locatario_rol }} y hasta la efectiva restitución del inmueble locado, {{ garante_texto }} se constituye en garante personal, codeudor solidario y principal pagador, con expresa renuncia a los beneficios de división y exclusión, incluyendo gastos, costas y honorarios judiciales.{% if recibo_sueldo_garante %} Se adjunta constancia de ingresos: {{ recibo_sueldo_garante }}.{% endif %}\n{% endif %}{% if en_venta_clausula %}PROPIEDAD EN VENTA: {{ locatario_art }} {{ locatario_rol }} toma conocimiento de que la propiedad se encuentra en venta; en caso de visitas se coordinará con 48 horas de anticipación y, de formalizarse la venta, se otorgará un plazo de dos (2) meses para desalojar el inmueble.\n{% endif %}CONVENIO DE DESOCUPACIÓN: Por cumplimiento del término, rescisión o incumplimiento, la restitución del inmueble será inmediata y automática, libre de ocupantes y bienes dentro de las cuarenta y ocho (48) horas, haciendo entrega de las llaves en el estado original.",
-        "DOMICILIOS CONSTITUIDOS Y JURISDICCIÓN: Para todos los efectos legales que emerjan del presente contrato, las partes se someten a la jurisdicción del Juzgado Civil, Comercial, Laboral, Familia, Niñez, Adolescencia y de Paz de Santa Lucía, Corrientes, renunciando a cualquier otro fuero que pudiere corresponder, fijando sus domicilios especiales {{ locador_art }} {{ locador_rol }} en el indicado ut supra y {{ locatario_art }} {{ locatario_rol }} en el inmueble objeto de este contrato.",
-        "EN PRUEBA DE CONFORMIDAD se firman {{ ejemplares_letras }} ejemplares de un mismo tenor y a un solo efecto en el lugar y fecha indicados en el encabezamiento.",
+        "**DÉCIMA SEGUNDA — ACTOS EXCLUSIVAMENTE ESCRITOS:** Ambas partes declaran y se obligan a que todos los actos jurídicos, prórrogas o modificaciones únicamente se perfeccionarán por escrito y firmados por las partes.",
+        "{% if tiene_garante %}**DÉCIMA TERCERA — GARANTÍA:** En garantía del pago inmediato de todas las obligaciones de {{ locatario_art }} {{ locatario_rol }} y hasta la efectiva restitución del inmueble locado, {{r garante_texto }} se constituye en garante personal, codeudor solidario y principal pagador, con expresa renuncia a los beneficios de división y exclusión, incluyendo gastos, costas y honorarios judiciales.{% if recibo_sueldo_garante %} Se adjunta constancia de ingresos: {{ recibo_sueldo_garante }}.{% endif %}\n{% endif %}{% if en_venta_clausula %}**PROPIEDAD EN VENTA:** {{ locatario_art }} {{ locatario_rol }} toma conocimiento de que la propiedad se encuentra en venta; en caso de visitas se coordinará con 48 horas de anticipación y, de formalizarse la venta, se otorgará un plazo de dos (2) meses para desalojar el inmueble.\n{% endif %}**CONVENIO DE DESOCUPACIÓN:** Por cumplimiento del término, rescisión o incumplimiento, la restitución del inmueble será inmediata y automática, libre de ocupantes y bienes dentro de las cuarenta y ocho (48) horas, haciendo entrega de las llaves en el estado original.",
+        "**DOMICILIOS CONSTITUIDOS Y JURISDICCIÓN:** Para todos los efectos legales que emerjan del presente contrato, las partes se someten a la jurisdicción del Juzgado Civil, Comercial, Laboral, Familia, Niñez, Adolescencia y de Paz de Santa Lucía, Corrientes, renunciando a cualquier otro fuero que pudiere corresponder, fijando sus domicilios especiales {{ locador_art }} {{ locador_rol }} en el indicado ut supra y {{ locatario_art }} {{ locatario_rol }} en el inmueble objeto de este contrato.",
+        "**EN PRUEBA DE CONFORMIDAD** se firman {{ ejemplares_letras }} ejemplares de un mismo tenor y a un solo efecto en el lugar y fecha indicados en el encabezamiento.",
     ]
     for txt in parrafos:
         _add_parrafo_justificado(doc, txt, size=11.0)
@@ -738,12 +769,12 @@ def construir_autorizacion_menor() -> Path:
 
     _add_parrafo_justificado(
         doc,
-        "En la ciudad de {{ ciudad }}, Departamento de {{ departamento }}, Provincia de {{ provincia }}, República Argentina, {{ fecha_en_letras }}, {{ autorizantes_intro }} por la presente {{ dicen_verbo }}: Que en ejercicio de la RESPONSABILIDAD PARENTAL vienen a AUTORIZAR SUFICIENTEMENTE a {{ hijo_a_texto }} {{ menor_texto }}; quien también se encuentra presente y presta su expreso consentimiento al acto, en los términos del artículo 645 último párrafo del Código Civil y Comercial de la Nación, firmando la presente en prueba de conformidad; para que ingrese, se incorpore e inicie sus correspondientes estudios en {{ institucion_destino }}.",
+        "En la ciudad de {{ ciudad }}, Departamento de {{ departamento }}, Provincia de {{ provincia }}, República Argentina, {{ fecha_en_letras }}, {{r autorizantes_intro }} por la presente {{ dicen_verbo }}: Que en ejercicio de la **RESPONSABILIDAD PARENTAL** vienen a **AUTORIZAR SUFICIENTEMENTE** a {{ hijo_a_texto }} {{r menor_texto }}; quien también se encuentra presente y presta su expreso consentimiento al acto, en los términos del artículo 645 último párrafo del Código Civil y Comercial de la Nación, firmando la presente en prueba de conformidad; para que ingrese, se incorpore e inicie sus correspondientes estudios en **{{ institucion_destino }}**.",
         size=12.0,
     )
     _add_parrafo_justificado(
         doc,
-        "Acreditación del vínculo: Se acredita el nacimiento de {{ menor_nombre_completo }} con {{ acta_nacimiento_texto }}.",
+        "**Acreditación del vínculo:** Se acredita el nacimiento de **{{ menor_nombre_completo }}** con {{ acta_nacimiento_texto }}.",
         size=12.0,
     )
     _add_parrafo_justificado(

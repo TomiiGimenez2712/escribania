@@ -265,7 +265,7 @@ class ConfiguracionSistema(BaseModel):
     ultimo_folio_actuacion_num: int = 876
     promocion_policia_actual: str = "IX° PROMOCIÓN"
     anio_policia_actual: int = 2027
-    modo_impresion_libro: ModoImpresionLibro = ModoImpresionLibro.AMBOS
+    modo_impresion_libro: ModoImpresionLibro = ModoImpresionLibro.UNA_PASADA
     carpeta_datos_drive: str = Field(
         default="",
         description="Ruta local de la carpeta sincronizada con Google Drive donde se guardan datos y documentos",

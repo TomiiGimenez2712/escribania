@@ -10,6 +10,7 @@ from datetime import date, timedelta
 from typing import Dict, List, Optional, Tuple
 
 from num2words import num2words
+from docxtpl import RichText
 
 from backend.app.models.schemas import (
     ComparecienteActa,
@@ -320,8 +321,39 @@ def domicilio_completo(persona: PersonaBase) -> str:
     return ", ".join(partes)
 
 
-def redactar_persona_inline(persona: PersonaBase, incluir_rol: Optional[str] = None) -> str:
-    """Redacta la identificación completa de una persona según el estilo de la Escribanía López."""
+def texto_a_richtext_con_negritas(
+    texto_marcado: str,
+    font_name: str = "Times New Roman",
+    font_size_pt: float = 10.5,
+) -> RichText:
+    """Convierte texto con marcadores `**negrita**` en un objeto RichText de docxtpl."""
+    rt = RichText()
+    size_hp = int(round(font_size_pt * 2))
+    partes = re.split(r"(\*\*.*?\*\*)", texto_marcado or "")
+    for parte in partes:
+        if not parte:
+            continue
+        if parte.startswith("**") and parte.endswith("**") and len(parte) > 4:
+            rt.add(parte[2:-2], bold=True, font=font_name, size=size_hp)
+        else:
+            rt.add(parte, bold=False, font=font_name, size=size_hp)
+    return rt
+
+
+def quitar_marcadores_negrita(texto_marcado: str) -> str:
+    """Elimina marcadores `**...**` dejando texto plano limpio."""
+    return re.sub(r"\*\*(.*?)\*\*", r"\1", texto_marcado or "")
+
+
+def redactar_persona_inline(
+    persona: PersonaBase,
+    incluir_rol: Optional[str] = None,
+    con_negritas: bool = False,
+) -> str:
+    """Redacta la identificación completa de una persona según el estilo de la Escribanía López.
+
+    Si `con_negritas=True`, envuelve el nombre y el rol con `**...**` para convertir a RichText.
+    """
     es_f = persona.sexo == Sexo.FEMENINO
     nombre_completo = f"{persona.apellido.strip().upper()}, {persona.nombre.strip().upper()}"
     dni_fmt = formatear_dni(persona.dni)
@@ -345,10 +377,12 @@ def redactar_persona_inline(persona: PersonaBase, incluir_rol: Optional[str] = N
     domiciliado_a = "domiciliada" if es_f else "domiciliado"
     dom = domicilio_completo(persona)
 
-    texto = f"{nombre_completo}: D.N.I. N° {dni_fmt}{cuil_str}{nac_str}, {ec}, {nacionalidad}, {domiciliado_a} en {dom}"
+    nombre_fmt = f"**{nombre_completo}**" if con_negritas else nombre_completo
+    texto = f"{nombre_fmt}: D.N.I. N° {dni_fmt}{cuil_str}{nac_str}, {ec}, {nacionalidad}, {domiciliado_a} en {dom}"
     if incluir_rol:
         rol_ok = rol_con_genero(incluir_rol, persona.sexo)
-        texto += f", (como {rol_ok})"
+        rol_fmt = f"**{rol_ok}**" if con_negritas else rol_ok
+        texto += f", (como {rol_fmt})"
     return texto
 
 
@@ -356,10 +390,14 @@ def redactar_bloque_comparecientes(
     comparecientes: List[ComparecienteActa],
     es_vendedor_y_conyuge: bool = False,
     es_menor_con_autorizacion: bool = False,
+    con_negritas: bool = False,
 ) -> str:
     """Arma el párrafo completo de comparecientes con concordancia exacta de género y número."""
     if not comparecientes:
         return ""
+
+    def b(txt: str) -> str:
+        return f"**{txt}**" if con_negritas else txt
 
     # Caso especial: Menor con autorización parental (Art. 645 CCCN)
     if es_menor_con_autorizacion and len(comparecientes) >= 2:
@@ -368,15 +406,15 @@ def redactar_bloque_comparecientes(
         if autorizantes and menores:
             menor = menores[0]
             hijo_a = "su hija" if menor.persona.sexo == Sexo.FEMENINO else "su hijo"
-            partes_aut = [redactar_persona_inline(a.persona) for a in autorizantes]
+            partes_aut = [redactar_persona_inline(a.persona, con_negritas=con_negritas) for a in autorizantes]
             txt_aut = " y ".join(partes_aut)
-            txt_menor = redactar_persona_inline(menor.persona)
+            txt_menor = redactar_persona_inline(menor.persona, con_negritas=con_negritas)
             rol_menor = rol_con_genero(menor.rol or "SOLICITANTE", menor.persona.sexo)
             este_esta = "esta última" if menor.persona.sexo == Sexo.FEMENINO else "este último"
             inciso = autorizantes[0].articulo_306 or "b"
             return (
-                f"{txt_aut}; en ejercicio de la RESPONSABILIDAD PARENTAL de {hijo_a} {txt_menor}, "
-                f"interviene {este_esta} por sí (como {rol_menor}); doy fe en los términos del artículo 306 "
+                f"{txt_aut}; en ejercicio de la {b('RESPONSABILIDAD PARENTAL')} de {hijo_a} {txt_menor}, "
+                f"interviene {este_esta} por sí (como {b(rol_menor)}); doy fe en los términos del artículo 306 "
                 f"inciso {inciso}) del Código Civil y Comercial de la Nación, realizando la presente conforme "
                 f"al Reglamento de Actuación Notarial de Certificación de Firmas e Impresiones Digitales "
                 f"(Resolución 67/15 del Colegio de Escribanos de la Provincia de Corrientes) y artículo 645 del CCCN; "
@@ -387,12 +425,12 @@ def redactar_bloque_comparecientes(
     # Caso especial: Vendedor y su cónyuge (Art. 470 CCCN)
     if es_vendedor_y_conyuge and len(comparecientes) == 2:
         c1, c2 = comparecientes[0], comparecientes[1]
-        p1 = redactar_persona_inline(c1.persona)
-        p2 = redactar_persona_inline(c2.persona)
+        p1 = redactar_persona_inline(c1.persona, con_negritas=con_negritas)
+        p2 = redactar_persona_inline(c2.persona, con_negritas=con_negritas)
         rol_v = rol_con_genero("VENDEDOR", c1.persona.sexo)
         inciso = c1.articulo_306 or "b"
         return (
-            f"Los cónyuges: {p1}; y {p2}, (como {rol_v} y su CÓNYUGE prestando el asentimiento en los términos "
+            f"Los cónyuges: {p1}; y {p2}, (como {b(rol_v)} y su {b('CÓNYUGE')} prestando el asentimiento en los términos "
             f"del artículo 470 del C.C.C.N.); intervienen por sí, los datos personales y los domicilios surgen "
             f"de los D.N.I. que tengo a la vista para este acto, doy fe en los términos del artículo 306 inciso {inciso}); "
             f"y manifiestan que son hábiles para este acto, que no se encuentran comprendidos en los términos "
@@ -400,7 +438,7 @@ def redactar_bloque_comparecientes(
         )
 
     # Caso general (1 o más personas)
-    items = [redactar_persona_inline(c.persona, incluir_rol=c.rol) for c in comparecientes]
+    items = [redactar_persona_inline(c.persona, incluir_rol=c.rol, con_negritas=con_negritas) for c in comparecientes]
     if len(items) == 1:
         cuerpo = items[0]
         es_f = comparecientes[0].persona.sexo == Sexo.FEMENINO

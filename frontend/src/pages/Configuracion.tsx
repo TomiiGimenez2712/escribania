@@ -71,14 +71,14 @@ export const Configuracion: React.FC<ConfiguracionProps> = ({
           {(
             [
               [
-                'ambos',
-                'Generar ambos (Recomendado al inicio)',
-                'Crea el archivo de 1 sola pasada y también los 2 archivos de 2 pasadas para que puedas probar tranquilo.',
+                'una_pasada',
+                'Un solo archivo completo (Recomendado)',
+                'Un único Word del Libro con cabecera, cuerpo y segunda página juntos, listo para imprimir de una sola pasada.',
               ],
               [
-                'una_pasada',
-                'Solo 1 pasada (Más rápido)',
-                'Un único Word del Libro con cabecera, cuerpo y segunda página juntos. Cero doble pasada por la impresora.',
+                'ambos',
+                'Generar completo + 2 pasadas',
+                'Crea el archivo completo de 1 pasada y además los 2 archivos separados para comparar alineación.',
               ],
               [
                 'dos_pasadas',

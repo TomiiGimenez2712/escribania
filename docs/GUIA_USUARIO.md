@@ -49,9 +49,8 @@ No hace falta corregir documento por documento en Word:
 En la pantalla de resultado vas a ver cada archivo con un botón azul **“Abrir en Word”**:
 1. **Hoja de Certificación (A4)**: se abre lista para imprimir en tu foja de actuación. (Ya dice *Santa Lucía* bien escrito!).
 2. **Libro de Requerimientos (A4)**:
-   - **Opción rápida (1 sola pasada):** abrí **`Libro de Requerimientos (1 sola pasada)`**. Ya tiene cabecera, cuerpo y segunda página juntos. *Consejo: la primera vez imprimilo en una hoja blanca común y ponela a trasluz sobre una hoja del Libro para verificar que calce perfecto.*
-   - **Opción tradicional mejorada (2 pasadas):** si preferís seguir imprimiendo en 2 pasadas, abrí primero **`Pasada 1: Solo Cuerpo`** (ya viene con la cabecera oculta automáticamente, **no tenés que pintar nada de blanco**) y luego **`Pasada 2: Cabecera y 2da Página`**.
-   - Cuando confirmes que la 1 sola pasada te resulta cómoda, podés ir a **Configuración** y dejar solo **“1 pasada”**.
+   - Por defecto el sistema genera **un solo archivo completo** (**`Libro de Requerimientos (Completo)`**) que ya trae cabecera, cuerpo con negritas y segunda página juntos, listo para imprimir de una sola pasada.
+   - *Consejo:* la primera vez imprimilo en una hoja blanca común y ponela a trasluz sobre una hoja del Libro para verificar que calce perfecto. (Si alguna vez quisieras usar el modo de 2 pasadas, podés activarlo desde **Configuración**).
 3. **Contrato / Constancia / Autorización**: si tildaste generarlo, también aparece ahí listo para abrir e imprimir.
 
 ---

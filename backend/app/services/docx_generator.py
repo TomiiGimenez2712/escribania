@@ -36,8 +36,10 @@ from backend.app.services.argentine_utils import (
     numero_a_letras,
     periodicidad_ajuste_texto,
     plazo_en_letras,
+    quitar_marcadores_negrita,
     redactar_bloque_comparecientes,
     redactar_persona_inline,
+    texto_a_richtext_con_negritas,
 )
 
 
@@ -95,10 +97,17 @@ def _armar_textos_acta(
         and acta.datos_cartilla.es_menor_con_autorizacion
     )
 
-    texto_comparecientes = redactar_bloque_comparecientes(
+    texto_comparecientes_marcado = redactar_bloque_comparecientes(
         acta.comparecientes,
         es_vendedor_y_conyuge=es_vend_cony,
         es_menor_con_autorizacion=es_menor_aut,
+        con_negritas=True,
+    )
+    texto_comparecientes_plano = quitar_marcadores_negrita(texto_comparecientes_marcado)
+    texto_comparecientes_rt = texto_a_richtext_con_negritas(
+        texto_comparecientes_marcado,
+        font_name="Times New Roman",
+        font_size_pt=10.5,
     )
 
     # Defaults
@@ -237,7 +246,19 @@ def _armar_textos_acta(
         for c in acta.comparecientes
     )
 
-    advertencias = estimar_advertencias_desborde(texto_comparecientes, objeto_completo, observaciones)
+    advertencias = estimar_advertencias_desborde(texto_comparecientes_plano, objeto_completo, observaciones)
+
+    # En el Libro, el nombre de la escribana va en negrita y el carácter normal (como el original)
+    esc_l1_str = cfg.escribana_caracter_libro_l1
+    if cfg.escribana_nombre in esc_l1_str:
+        esc_l1_marcado = esc_l1_str.replace(cfg.escribana_nombre, f"**{cfg.escribana_nombre}**", 1)
+    else:
+        esc_l1_marcado = f"**{esc_l1_str}**"
+    esc_libro_l1_rt = texto_a_richtext_con_negritas(
+        esc_l1_marcado,
+        font_name="Times New Roman",
+        font_size_pt=11.0,
+    )
 
     contexto: Dict[str, object] = {
         "acta_numero": str(acta.numero_acta),
@@ -253,12 +274,12 @@ def _armar_textos_acta(
         "anio": str(acta.fecha.year),
         "escribana_nombre": cfg.escribana_nombre,
         "escribana_caracter": cfg.escribana_caracter,
-        "escribana_libro_l1": cfg.escribana_caracter_libro_l1,
+        "escribana_libro_l1": esc_libro_l1_rt,
         "escribana_libro_l2": cfg.escribana_caracter_libro_l2,
         "sede_linea1": cfg.sede_calle_linea1,
         "sede_linea2": cfg.sede_calle_linea2,
         "sede_libro": cfg.sede_libro,
-        "texto_comparecientes": texto_comparecientes,
+        "texto_comparecientes": texto_comparecientes_rt,
         "objeto_linea1": objeto_l1,
         "objeto_linea2": objeto_l2,
         "ejemplares": str(acta.ejemplares),
@@ -316,12 +337,12 @@ def generar_documentos_acta(
         contexto,
     )
 
-    # 2. Hoja de Libro de Requerimientos (según preferencia 1 pasada, 2 pasadas o ambos)
+    # 2. Hoja de Libro de Requerimientos (por defecto un solo archivo completo)
     if cfg.modo_impresion_libro in (ModoImpresionLibro.UNA_PASADA, ModoImpresionLibro.AMBOS):
         registrar(
-            "Libro de Requerimientos (1 sola pasada)",
+            "Libro de Requerimientos (Completo)",
             f"Libro/Libro_{libro_slug}",
-            f"{prefijo}_Libro_1Pasada.docx",
+            f"{prefijo}_Libro_Completo.docx",
             "libro_completo",
             "libro_completo.docx",
             contexto,
@@ -367,13 +388,21 @@ def generar_documentos_acta(
             if p2.telefono:
                 contacto_partes.append(f"celular/WhatsApp {p2.telefono}")
 
+            es_la_unica = c.modelo_comodato == ModeloComodato.LA_UNICA
+            fuente_c = "Arial" if es_la_unica else "Times New Roman"
+            tam_c = 11.0 if es_la_unica else 11.5
+
             ctx_contrato = {
                 "ciudad": cfg.ciudad_defecto,
                 "departamento": cfg.departamento_defecto,
                 "provincia": cfg.provincia_defecto,
                 "fecha_en_letras": fecha_en_letras_contrato(acta.fecha),
-                "comodante_texto": redactar_persona_inline(p1),
-                "comodatario_texto": redactar_persona_inline(p2),
+                "comodante_texto": texto_a_richtext_con_negritas(
+                    redactar_persona_inline(p1, con_negritas=True), fuente_c, tam_c
+                ),
+                "comodatario_texto": texto_a_richtext_con_negritas(
+                    redactar_persona_inline(p2, con_negritas=True), fuente_c, tam_c
+                ),
                 "comodante_rol": g1["rol"],
                 "comodante_art": g1["art"],
                 "comodante_al": g1["al"],
@@ -426,8 +455,12 @@ def generar_documentos_acta(
                 "departamento": cfg.departamento_defecto,
                 "provincia": cfg.provincia_defecto,
                 "fecha_en_letras": fecha_en_letras_contrato(acta.fecha),
-                "locador_texto": redactar_persona_inline(p1),
-                "locatario_texto": redactar_persona_inline(p2),
+                "locador_texto": texto_a_richtext_con_negritas(
+                    redactar_persona_inline(p1, con_negritas=True), "Times New Roman", 11.0
+                ),
+                "locatario_texto": texto_a_richtext_con_negritas(
+                    redactar_persona_inline(p2, con_negritas=True), "Times New Roman", 11.0
+                ),
                 "locador_rol": g1["rol"],
                 "locador_art": g1["art"],
                 "locador_al": g1["al"],
@@ -454,7 +487,9 @@ def generar_documentos_acta(
                 "destino": c.destino.strip(),
                 "servicios_a_cargo": c.servicios_a_cargo.strip(),
                 "tiene_garante": garante is not None,
-                "garante_texto": redactar_persona_inline(garante.persona) if garante else "",
+                "garante_texto": texto_a_richtext_con_negritas(
+                    redactar_persona_inline(garante.persona, con_negritas=True), "Times New Roman", 11.0
+                ) if garante else "",
                 "recibo_sueldo_garante": (garante.recibo_sueldo_garante or "").strip() if garante else "",
                 "en_venta_clausula": c.en_venta_clausula,
                 "ejemplares_letras": numero_a_letras(acta.ejemplares),
@@ -495,7 +530,9 @@ def generar_documentos_acta(
             "tipo_vehiculo": (d.tipo_vehiculo or "").strip().upper(),
             "modelo_vehiculo": (d.modelo_vehiculo or "").strip().upper(),
             "registro_seccional": d.registro_seccional.strip(),
-            "texto_comprador": redactar_persona_inline(comp.persona),
+            "texto_comprador": texto_a_richtext_con_negritas(
+                redactar_persona_inline(comp.persona, con_negritas=True), "Times New Roman", 11.0
+            ),
         }
         registrar(
             "Constancia de Tenencia en Trámite",
@@ -520,10 +557,12 @@ def generar_documentos_acta(
             if len(autorizantes) == 1:
                 a0 = autorizantes[0].persona
                 art_abajo = "la abajo firmante" if a0.sexo == Sexo.FEMENINO else "el abajo firmante"
-                aut_intro = f"{art_abajo} {redactar_persona_inline(a0)},"
+                aut_intro = f"{art_abajo} {redactar_persona_inline(a0, con_negritas=True)},"
                 dicen_v = "DICE"
             else:
-                aut_intro = "los abajo firmantes " + " y ".join(redactar_persona_inline(a.persona) for a in autorizantes) + ","
+                aut_intro = "los abajo firmantes " + " y ".join(
+                    redactar_persona_inline(a.persona, con_negritas=True) for a in autorizantes
+                ) + ","
                 dicen_v = "DICEN"
 
             ctx_aut = {
@@ -531,10 +570,12 @@ def generar_documentos_acta(
                 "departamento": cfg.departamento_defecto,
                 "provincia": cfg.provincia_defecto,
                 "fecha_en_letras": fecha_en_letras_contrato(acta.fecha),
-                "autorizantes_intro": aut_intro,
+                "autorizantes_intro": texto_a_richtext_con_negritas(aut_intro, "Times New Roman", 12.0),
                 "dicen_verbo": dicen_v,
                 "hijo_a_texto": "su hija" if menor.persona.sexo == Sexo.FEMENINO else "su hijo",
-                "menor_texto": redactar_persona_inline(menor.persona),
+                "menor_texto": texto_a_richtext_con_negritas(
+                    redactar_persona_inline(menor.persona, con_negritas=True), "Times New Roman", 12.0
+                ),
                 "menor_nombre_completo": f"{menor.persona.nombre.strip()} {menor.persona.apellido.strip()}",
                 "institucion_destino": (
                     acta.datos_cartilla.institucion_destino_autorizacion

@@ -23,6 +23,23 @@ from backend.app.services.argentine_utils import (
 )
 
 
+def _extraer_negritas_docx(path: Path) -> list[str]:
+    doc = Document(str(path))
+    negritas = []
+    for p in doc.paragraphs:
+        for r in p.runs:
+            if r.bold and r.text.strip():
+                negritas.append(r.text.strip())
+    for t in doc.tables:
+        for row in t.rows:
+            for cell in row.cells:
+                for p in cell.paragraphs:
+                    for r in p.runs:
+                        if r.bold and r.text.strip():
+                            negritas.append(r.text.strip())
+    return negritas
+
+
 def _leer_todo_docx(path: Path) -> str:
     doc = Document(str(path))
     partes = [p.text for p in doc.paragraphs]
@@ -115,20 +132,31 @@ def test_flujo_completo_f08_y_constancia(drive_temp: Path):
     r = client.post("/api/actas", json=payload)
     assert r.status_code == 200, r.text
     acta = r.json()
-    # Modo AMBOS por defecto: Certificación + Libro 1 pasada + Libro Pasada 1 + Libro Pasada 2 + Constancia = 5
-    assert len(acta["archivos_generados"]) == 5
+    # Por defecto (UNA_PASADA): Certificación + 1 único Libro Completo + Constancia = 3
+    assert len(acta["archivos_generados"]) == 3
+    tipos_gen = [a["tipo_archivo"] for a in acta["archivos_generados"]]
+    assert tipos_gen == ["certificacion", "libro_completo", "constancia"]
 
     for arch in acta["archivos_generados"]:
         ruta = drive_temp / "documentos" / arch["ruta_relativa"]
         assert ruta.exists(), f"Falta archivo {ruta}"
         texto = _leer_todo_docx(ruta)
         assert "{{" not in texto, f"Quedó variable Jinja sin renderizar en {arch['nombre_archivo']}"
+        assert "**" not in texto, f"Quedó marcador ** sin convertir en {arch['nombre_archivo']}"
         assert "Sana Lucía" not in texto
         if arch["tipo_archivo"] == "certificacion":
             assert "Santa Lucía.-" in texto
             assert "ciento veinte" in texto
             assert "no se encuentra comprendido" in texto  # Género masculino correcto!
             assert "117KQH" in texto
+            negritas = " ".join(_extraer_negritas_docx(ruta))
+            assert "SILVANA LORENA LOPEZ" in negritas
+            assert "FERNANDEZ, RODRIGO EMANUEL" in negritas
+            assert "VENDEDOR" in negritas
+        if arch["tipo_archivo"] == "libro_completo":
+            negritas = " ".join(_extraer_negritas_docx(ruta))
+            assert "SILVANA LORENA LOPEZ" in negritas
+            assert "FERNANDEZ, RODRIGO EMANUEL" in negritas
 
     # 3. Verificar que el correlativo ahora sugiere 121 y la persona quedó agendada
     assert client.get("/api/actas/sugerir-correlativo").json()["proximo_numero_acta"] == 121
@@ -192,12 +220,18 @@ def test_flujo_comodato_y_locacion_con_garante(drive_temp: Path):
     r1 = client.post("/api/actas", json=payload_comodato)
     assert r1.status_code == 200, r1.text
     contrato_arch = next(a for a in r1.json()["archivos_generados"] if a["tipo_archivo"] == "contrato")
-    txt_c = _leer_todo_docx(drive_temp / "documentos" / contrato_arch["ruta_relativa"])
+    contrato_path = drive_temp / "documentos" / contrato_arch["ruta_relativa"]
+    txt_c = _leer_todo_docx(contrato_path)
     assert "{{" not in txt_c
+    assert "**" not in txt_c
     assert "13 de noviembre de 2028" in txt_c  # Fecha vencimiento exacta!
     assert "LA COMODANTE" in txt_c
     assert "EL COMODATARIO" in txt_c
     assert "LOCATARIO" not in txt_c  # Cero mezcla con locación!
+    negritas_c = " ".join(_extraer_negritas_docx(contrato_path))
+    assert "VELOZO, MARIA LADISLADA" in negritas_c
+    assert "PRIMERA — OBJETO:" in negritas_c
+    assert "EN PRUEBA DE CONFORMIDAD" in negritas_c
 
     # Locación vivienda con garante
     payload_loc = {
