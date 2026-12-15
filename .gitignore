@@ -7,6 +7,8 @@ __pycache__/
 # Node / Frontend
 frontend/node_modules/
 frontend/dist/
+frontend/*.tsbuildinfo
+backend/local_settings.json
 
 # Datos de clientes reales (se guardan en Google Drive, nunca en Git)
 datos_prueba/
