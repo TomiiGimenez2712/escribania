@@ -752,7 +752,7 @@ def construir_indice_libro() -> Path:
     r_sub.font.name = "Times New Roman"
     r_sub.font.size = Pt(10)
 
-    tabla = doc.add_table(rows=2, cols=5)
+    tabla = doc.add_table(rows=4, cols=5)
     tabla.style = "Table Grid"
     tabla.alignment = WD_TABLE_ALIGNMENT.CENTER
 
@@ -768,20 +768,24 @@ def construir_indice_libro() -> Path:
         r.font.size = Pt(10)
         r.bold = True
 
+    tabla.rows[1].cells[0].paragraphs[0].add_run("{%tr for fila in filas %}")
+
     valores = [
-        "{%tr for fila in filas %}{{ fila.numero_acta }}",
+        "{{ fila.numero_acta }}",
         "{{ fila.fecha }}",
         "{{ fila.documento }}",
         "{{ fila.otorgantes }}",
-        "{{ fila.folio_obs }}{%tr endfor %}",
+        "{{ fila.folio_obs }}",
     ]
     for idx, (val, w) in enumerate(zip(valores, anchos)):
-        c = tabla.rows[1].cells[idx]
+        c = tabla.rows[2].cells[idx]
         _set_cell_width(c, w)
         p = c.paragraphs[0]
         r = p.add_run(val)
         r.font.name = "Times New Roman"
         r.font.size = Pt(9.5)
+
+    tabla.rows[3].cells[0].paragraphs[0].add_run("{%tr endfor %}")
 
     out = TEMPLATES_DIR / "indice_libro.docx"
     doc.save(out)

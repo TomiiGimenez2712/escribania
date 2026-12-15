@@ -1,0 +1,626 @@
+"""Motor de generación de documentos .docx usando docxtpl sobre las plantillas calibradas."""
+
+from __future__ import annotations
+
+import re
+from datetime import date
+from pathlib import Path
+from typing import Dict, List, Tuple
+
+from docxtpl import DocxTemplate
+
+from backend.app.config import TEMPLATES_DIR
+from backend.app.models.schemas import (
+    ActaCreate,
+    ArchivoGenerado,
+    ConfiguracionSistema,
+    FotocopiaRequest,
+    ModeloComodato,
+    ModoImpresionLibro,
+    PersonaBase,
+    Sexo,
+    TipoActa,
+    VarianteF08,
+)
+from backend.app.services.argentine_utils import (
+    MESES_ES,
+    calcular_fecha_vencimiento,
+    dia_a_letras,
+    dividir_texto_en_dos_lineas,
+    estimar_advertencias_desborde,
+    fecha_corta_barra,
+    fecha_en_letras_contrato,
+    fecha_larga,
+    formatear_monto_ar,
+    monto_en_letras,
+    numero_a_letras,
+    periodicidad_ajuste_texto,
+    plazo_en_letras,
+    redactar_bloque_comparecientes,
+    redactar_persona_inline,
+)
+
+
+def _slug_archivo(texto: str, max_len: int = 45) -> str:
+    limpio = re.sub(r'[<>:"/\\|?*]+', "", texto or "")
+    limpio = re.sub(r"\s+", "_", limpio.strip())
+    return limpio[:max_len].strip("_") or "sin_nombre"
+
+
+def _render_plantilla(nombre_plantilla: str, contexto: Dict[str, object], destino: Path) -> None:
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    tpl = DocxTemplate(str(TEMPLATES_DIR / nombre_plantilla))
+    tpl.render(contexto)
+    tpl.save(str(destino))
+
+
+def _etiquetas_genero_parte(persona: PersonaBase, rol_base: str) -> Dict[str, str]:
+    """Devuelve artículos y sustantivos concordados para contratos (EL/LA, AL/A LA, etc.)."""
+    es_f = persona.sexo == Sexo.FEMENINO
+    r = rol_base.upper()
+    if r == "COMODANTE":
+        rol = "COMODANTE"
+    elif r == "COMODATARIO":
+        rol = "COMODATARIA" if es_f else "COMODATARIO"
+    elif r == "LOCADOR":
+        rol = "LOCADORA" if es_f else "LOCADOR"
+    elif r == "LOCATARIO":
+        rol = "LOCATARIA" if es_f else "LOCATARIO"
+    else:
+        rol = r
+
+    return {
+        "rol": rol,
+        "art": "LA" if es_f else "EL",
+        "al": "a LA" if es_f else "al",
+        "llamado": "llamada" if es_f else "llamado",
+        "denominado": "denominada" if es_f else "denominado",
+        "unico": "la única obligada y" if es_f else "el único obligado y",
+    }
+
+
+def _armar_textos_acta(
+    acta: ActaCreate,
+    cfg: ConfiguracionSistema,
+) -> Tuple[Dict[str, object], str, str, List[str]]:
+    """Construye el contexto unificado para Certificación + Libro, más resúmenes y advertencias."""
+    es_vend_cony = (
+        acta.tipo == TipoActa.FORMULARIO_08
+        and acta.datos_f08 is not None
+        and acta.datos_f08.variante == VarianteF08.VENDEDOR_Y_CONYUGE
+    )
+    es_menor_aut = (
+        acta.tipo == TipoActa.CARTILLA_INGRESO
+        and acta.datos_cartilla is not None
+        and acta.datos_cartilla.es_menor_con_autorizacion
+    )
+
+    texto_comparecientes = redactar_bloque_comparecientes(
+        acta.comparecientes,
+        es_vendedor_y_conyuge=es_vend_cony,
+        es_menor_con_autorizacion=es_menor_aut,
+    )
+
+    # Defaults
+    objeto_completo = ""
+    cargas_texto = "No corresponde debido a la gratuidad del acto."
+    contiene_blancos = False
+    observaciones = "La presente certificación no juzga sobre el contenido ni la forma del documento anexo."
+    resumen_doc = acta.tipo.value
+
+    if acta.tipo == TipoActa.FORMULARIO_08 and acta.datos_f08:
+        d = acta.datos_f08
+        rodado = "motovehículo" if d.es_moto else "vehículo"
+        dom_up = d.dominio.strip().upper()
+        marca_up = d.marca.strip().upper()
+
+        if d.incluir_f04 and d.numero_f04:
+            objeto_completo = (
+                f"Formularios: 08 N° {d.numero_f08.strip()}, de transferencia del {rodado}, "
+                f"y Formulario 04 N° {d.numero_f04.strip()}, de solicitud de cambio de radicación "
+                f"del {rodado}, Dominio: {dom_up}, Marca: {marca_up}."
+            )
+            resumen_doc = f"Formulario 08 y 04 ({dom_up})"
+        else:
+            objeto_completo = (
+                f"Formulario 08 N° {d.numero_f08.strip()}, de transferencia del {rodado}, "
+                f"Dominio: {dom_up}, Marca: {marca_up}."
+            )
+            resumen_doc = f"Formulario 08 ({d.variante.value.replace('_', ' ')}) - {dom_up}"
+
+        cargas_texto = (
+            "Será retenido por el Registro Nacional de la Propiedad del Automotor, "
+            "conforme al artículo 6, Resolución 252/23 DGR."
+        )
+        contiene_blancos = len(d.rubros_en_blanco) > 0
+        rubros_str = "-".join(d.rubros_en_blanco)
+
+        alcance_firma_map = {
+            VarianteF08.VENDEDOR: "Se certifica únicamente la firma de la parte vendedora.",
+            VarianteF08.COMPRADOR: "Se certifica únicamente la firma de la parte compradora.",
+            VarianteF08.VENDEDOR_Y_COMPRADOR: "Se certifica la firma del vendedor y comprador.",
+            VarianteF08.VENDEDOR_Y_CONYUGE: "Se certifica únicamente la firma del vendedor y su cónyuge.",
+        }
+        nota_firma = alcance_firma_map[d.variante]
+        if d.incluir_f04 and d.numero_f04:
+            rubros_04 = "-".join(d.rubros_blanco_f04)
+            observaciones = f"Rubros en Blanco: Formulario 08: {rubros_str}, y Formulario 04: {rubros_04}. {nota_firma} Conste."
+        else:
+            observaciones = f"Rubros en Blanco: {rubros_str}. {nota_firma} Conste."
+
+    elif acta.tipo == TipoActa.COMODATO and acta.datos_contrato:
+        c = acta.datos_contrato
+        plazo_txt = f"{c.plazo_meses} meses" if c.plazo_meses < 24 or c.plazo_meses % 12 != 0 else f"{c.plazo_meses // 12:02d} AÑOS"
+        destino_corto = f" ({c.destino})" if c.destino else ""
+        adrema_txt = f", Adrema {c.adrema.strip()}" if c.adrema else ""
+        objeto_completo = (
+            f"Contrato de Comodato de un inmueble ubicado en {c.direccion_inmueble.strip()} "
+            f"de la ciudad de {c.localidad_inmueble.strip()}{adrema_txt}, duración {plazo_txt}{destino_corto}, (gratuito)."
+        )
+        resumen_doc = f"Contrato de Comodato ({c.direccion_inmueble.strip()})"
+        cargas_texto = "No corresponde, debido a la gratuidad del acto."
+        contiene_blancos = False
+        if c.no_es_de_autoria:
+            observaciones += " Se aclara que el documento contrato no fue redactado por la escribana certificante (no es de autoría de la escribana). Conste."
+        else:
+            observaciones += " Conste."
+
+    elif acta.tipo in (TipoActa.LOCACION_VIVIENDA, TipoActa.LOCACION_COMERCIAL) and acta.datos_contrato:
+        c = acta.datos_contrato
+        tipo_loc = "Contrato de Locación Comercial" if acta.tipo == TipoActa.LOCACION_COMERCIAL else "Contrato de Locación de inmueble"
+        canon_fmt = formatear_monto_ar(c.canon_mensual or 0)
+        adv, _, ini_let = periodicidad_ajuste_texto(c.ajuste_cada_meses)
+        adrema_txt = f"; Adrema {c.adrema.strip()}" if c.adrema else ""
+        objeto_completo = (
+            f"{tipo_loc} ubicado en {c.direccion_inmueble.strip()} de la localidad de {c.localidad_inmueble.strip()}, "
+            f"precio {canon_fmt} por mes durante los primeros {c.ajuste_cada_meses} meses iniciales; "
+            f"se ajustará {adv} según {c.indice_ajuste}; duración {c.plazo_meses} meses{adrema_txt}."
+        )
+        resumen_doc = f"{tipo_loc} ({c.direccion_inmueble.strip()})"
+        if c.sellado_dgr_monto and c.sellado_dgr_monto > 0:
+            cargas_texto = (
+                f"Se retiene la suma de {formatear_monto_ar(c.sellado_dgr_monto)}, conforme a las normas legales vigentes, "
+                f"para ser abonado a cuenta de la D.G.R. Corrientes, dentro del plazo legal."
+            )
+        else:
+            cargas_texto = "Impuesto de Sellos conforme normativa vigente de D.G.R. Corrientes."
+        contiene_blancos = False
+        extras = []
+        if c.sellado_ya_pagado:
+            extras.append("Impuesto de Sellos: se adjunta comprobante de pago.")
+        if c.no_es_de_autoria:
+            extras.append("Se aclara que el contrato no es de autoría de la escribana certificante.")
+        observaciones = " ".join([observaciones] + extras + ["Conste."])
+
+    elif acta.tipo == TipoActa.CARTILLA_INGRESO and acta.datos_cartilla:
+        dc = acta.datos_cartilla
+        if dc.descripcion_documento and dc.descripcion_documento.strip():
+            objeto_completo = dc.descripcion_documento.strip()
+        else:
+            objeto_completo = (
+                f"Cartilla de Inscripción para ingreso {acta.fecha.year} “{dc.promocion_texto}” "
+                f"para Aspirantes a {dc.institucion} año {dc.anio_ingreso} y Declaración Jurada sobre Historia Médica."
+            )
+        if dc.es_menor_con_autorizacion:
+            objeto_completo = objeto_completo.rstrip(".") + " y Autorización parental."
+            # Buscar acta de nacimiento en el menor
+            actas_nac = [c.acta_nacimiento_texto for c in acta.comparecientes if c.acta_nacimiento_texto]
+            if actas_nac:
+                observaciones += f" Acreditación del Vínculo: {actas_nac[0].strip()}."
+        resumen_doc = f"Cartilla de Inscripción ({dc.institucion})"
+        cargas_texto = "No corresponde debido a la gratuidad del acto."
+        contiene_blancos = False
+        observaciones += " Conste."
+
+    elif acta.datos_otro:
+        do = acta.datos_otro
+        objeto_completo = do.descripcion_objeto.strip()
+        resumen_doc = do.titulo_documento.strip()
+        cargas_texto = do.cargas_fiscales.strip()
+        contiene_blancos = do.contiene_blancos
+        if do.observaciones_extra:
+            observaciones = f"{observaciones} {do.observaciones_extra.strip()} Conste."
+        else:
+            observaciones += " Conste."
+
+    if acta.observaciones_adicionales and acta.observaciones_adicionales.strip():
+        observaciones = f"{observaciones} {acta.observaciones_adicionales.strip()}"
+
+    # Dividir limpiamente sin partir palabras a la mitad
+    objeto_l1, objeto_l2 = dividir_texto_en_dos_lineas(objeto_completo, 38)
+    cargas_l1, cargas_l2 = dividir_texto_en_dos_lineas(cargas_texto, 60)
+    cargas_lib_l1, cargas_lib_l2 = dividir_texto_en_dos_lineas(cargas_texto, 24)
+    obs_l1, obs_l2 = dividir_texto_en_dos_lineas(observaciones, 46)
+
+    otorgantes_resumen = ", ".join(
+        f"{c.persona.apellido.strip().title()} {c.persona.nombre.strip().title()}"
+        for c in acta.comparecientes
+    )
+
+    advertencias = estimar_advertencias_desborde(texto_comparecientes, objeto_completo, observaciones)
+
+    contexto: Dict[str, object] = {
+        "acta_numero": str(acta.numero_acta),
+        "folio_letras": numero_a_letras(acta.numero_acta),
+        "libro": acta.libro.strip().upper(),
+        "ciudad_linea1": f"{cfg.ciudad_defecto}, Departamento de {cfg.departamento_defecto},",
+        "ciudad_linea2": f"Provincia de {cfg.provincia_defecto}",
+        "ciudad_corta": f"{cfg.ciudad_defecto},",
+        "departamento_texto": f"Departamento de {cfg.departamento_defecto},",
+        "fecha_larga": fecha_larga(acta.fecha),
+        "dia_letras": dia_a_letras(acta.fecha.day),
+        "mes_letras": MESES_ES[acta.fecha.month],
+        "anio": str(acta.fecha.year),
+        "escribana_nombre": cfg.escribana_nombre,
+        "escribana_caracter": cfg.escribana_caracter,
+        "escribana_libro_l1": cfg.escribana_caracter_libro_l1,
+        "escribana_libro_l2": cfg.escribana_caracter_libro_l2,
+        "sede_linea1": cfg.sede_calle_linea1,
+        "sede_linea2": cfg.sede_calle_linea2,
+        "sede_libro": cfg.sede_libro,
+        "texto_comparecientes": texto_comparecientes,
+        "objeto_linea1": objeto_l1,
+        "objeto_linea2": objeto_l2,
+        "ejemplares": str(acta.ejemplares),
+        "contiene_blancos_si_no": "sí" if contiene_blancos else "no",
+        "contiene_blancos_alcance": "parcialmente" if contiene_blancos else "totalmente",
+        "cargas_linea1": cargas_l1,
+        "cargas_linea2": cargas_l2,
+        "cargas_libro_l1": cargas_lib_l1,
+        "cargas_libro_l2": cargas_lib_l2,
+        "obs_linea1": obs_l1,
+        "obs_linea2": obs_l2,
+        "observaciones_libro": observaciones,
+        "folio_actuacion": acta.folio_actuacion.strip(),
+        "lugar_y_fecha_pie": f"{cfg.ciudad_defecto}, {cfg.provincia_defecto}, {fecha_larga(acta.fecha)}.-",
+    }
+
+    return contexto, otorgantes_resumen, resumen_doc, advertencias
+
+
+def generar_documentos_acta(
+    acta: ActaCreate,
+    cfg: ConfiguracionSistema,
+    documentos_root: Path,
+) -> Tuple[List[ArchivoGenerado], str, str, List[str]]:
+    """Genera todos los .docx sincronizados de un Acta dentro de la carpeta de Google Drive."""
+    contexto, otorgantes_resumen, resumen_doc, advertencias = _armar_textos_acta(acta, cfg)
+    anio_str = str(acta.fecha.year)
+    libro_slug = _slug_archivo(acta.libro, 10)
+    slug_personas = _slug_archivo(otorgantes_resumen, 36)
+    slug_tipo = _slug_archivo(acta.tipo.value, 20)
+    prefijo = f"Acta_{acta.numero_acta:03d}_{slug_tipo}_{slug_personas}"
+
+    generados: List[ArchivoGenerado] = []
+
+    def registrar(etiqueta: str, subcarpeta: str, nombre: str, tipo_archivo: str, plantilla: str, ctx: Dict[str, object]):
+        rel = Path(anio_str) / subcarpeta / nombre
+        destino = documentos_root / rel
+        _render_plantilla(plantilla, ctx, destino)
+        generados.append(
+            ArchivoGenerado(
+                etiqueta=etiqueta,
+                nombre_archivo=nombre,
+                ruta_relativa=str(rel).replace("\\", "/"),
+                tipo_archivo=tipo_archivo,
+            )
+        )
+
+    # 1. Hoja de Certificación de Firma (A4) — siempre se genera
+    registrar(
+        "Hoja de Certificación (A4)",
+        f"Certificaciones/Libro_{libro_slug}",
+        f"{prefijo}_Certificacion.docx",
+        "certificacion",
+        "certificacion_firma.docx",
+        contexto,
+    )
+
+    # 2. Hoja de Libro de Requerimientos (según preferencia 1 pasada, 2 pasadas o ambos)
+    if cfg.modo_impresion_libro in (ModoImpresionLibro.UNA_PASADA, ModoImpresionLibro.AMBOS):
+        registrar(
+            "Libro de Requerimientos (1 sola pasada)",
+            f"Libro/Libro_{libro_slug}",
+            f"{prefijo}_Libro_1Pasada.docx",
+            "libro_completo",
+            "libro_completo.docx",
+            contexto,
+        )
+
+    if cfg.modo_impresion_libro in (ModoImpresionLibro.DOS_PASADAS, ModoImpresionLibro.AMBOS):
+        registrar(
+            "Libro — Pasada 1: Solo Cuerpo (sin cabecera)",
+            f"Libro/Libro_{libro_slug}/Dos_Pasadas",
+            f"{prefijo}_Libro_Pasada1_SoloCuerpo.docx",
+            "certificacion_cuerpo",
+            "certificacion_solo_cuerpo.docx",
+            contexto,
+        )
+        registrar(
+            "Libro — Pasada 2: Cabecera y 2da Página",
+            f"Libro/Libro_{libro_slug}/Dos_Pasadas",
+            f"{prefijo}_Libro_Pasada2_CabeceraPie.docx",
+            "libro_cabecera",
+            "libro_cabecera_pie.docx",
+            contexto,
+        )
+
+    # 3. Contrato de Comodato o Locación (si corresponde)
+    if (
+        acta.tipo in (TipoActa.COMODATO, TipoActa.LOCACION_VIVIENDA, TipoActa.LOCACION_COMERCIAL)
+        and acta.datos_contrato
+        and acta.datos_contrato.generar_contrato_docx
+        and len(acta.comparecientes) >= 2
+    ):
+        c = acta.datos_contrato
+        fecha_fin = c.fecha_fin or calcular_fecha_vencimiento(c.fecha_inicio, c.plazo_meses)
+        p1 = acta.comparecientes[0].persona
+        p2 = acta.comparecientes[1].persona
+
+        if acta.tipo == TipoActa.COMODATO:
+            g1 = _etiquetas_genero_parte(p1, "COMODANTE")
+            g2 = _etiquetas_genero_parte(p2, "COMODATARIO")
+            es_comercial = "comercial" in (c.destino or "").lower() or "local" in (c.destino or "").lower()
+            contacto_partes = []
+            if p2.email:
+                contacto_partes.append(f"correo {p2.email}")
+            if p2.telefono:
+                contacto_partes.append(f"celular/WhatsApp {p2.telefono}")
+
+            ctx_contrato = {
+                "ciudad": cfg.ciudad_defecto,
+                "departamento": cfg.departamento_defecto,
+                "provincia": cfg.provincia_defecto,
+                "fecha_en_letras": fecha_en_letras_contrato(acta.fecha),
+                "comodante_texto": redactar_persona_inline(p1),
+                "comodatario_texto": redactar_persona_inline(p2),
+                "comodante_rol": g1["rol"],
+                "comodante_art": g1["art"],
+                "comodante_al": g1["al"],
+                "comodante_llamado": g1["llamado"],
+                "comodatario_rol": g2["rol"],
+                "comodatario_art": g2["art"],
+                "comodatario_al": g2["al"],
+                "comodatario_llamado": g2["llamado"],
+                "comodatario_unico": g2["unico"],
+                "direccion_inmueble": c.direccion_inmueble.strip(),
+                "localidad_inmueble": c.localidad_inmueble.strip(),
+                "adrema": (c.adrema or "").strip(),
+                "descripcion_ambientes": (c.descripcion_ambientes or "").strip(),
+                "inventario_muebles": (c.inventario_muebles or "").strip(),
+                "plazo_letras": plazo_en_letras(c.plazo_meses),
+                "fecha_inicio_larga": fecha_larga(c.fecha_inicio),
+                "fecha_fin_larga": fecha_larga(fecha_fin),
+                "fecha_inicio_barra": fecha_corta_barra(c.fecha_inicio),
+                "fecha_fin_barra": fecha_corta_barra(fecha_fin),
+                "preaviso_dias": str(c.preaviso_dias_comodato),
+                "destino": c.destino.strip(),
+                "servicios_a_cargo": c.servicios_a_cargo.strip(),
+                "multa_diaria_letras": monto_en_letras(c.multa_diaria_comodato),
+                "pintado_a_nuevo": c.pintado_a_nuevo,
+                "capacidad_maxima_personas": c.capacidad_maxima_personas,
+                "comodatario_contacto": " y ".join(contacto_partes),
+                "es_comercial": es_comercial,
+                "ejemplares_letras": numero_a_letras(acta.ejemplares),
+            }
+            plantilla_c = (
+                "comodato_la_unica.docx"
+                if c.modelo_comodato == ModeloComodato.LA_UNICA
+                else "comodato_estandar.docx"
+            )
+            registrar(
+                "Contrato de Comodato",
+                "Contratos/Comodatos",
+                f"{prefijo}_Contrato_Comodato.docx",
+                "contrato",
+                plantilla_c,
+                ctx_contrato,
+            )
+        else:
+            g1 = _etiquetas_genero_parte(p1, "LOCADOR")
+            g2 = _etiquetas_genero_parte(p2, "LOCATARIO")
+            garante = acta.comparecientes[2] if len(acta.comparecientes) >= 3 else None
+            adv, adj, ini_let = periodicidad_ajuste_texto(c.ajuste_cada_meses)
+            ctx_loc = {
+                "ciudad": cfg.ciudad_defecto,
+                "departamento": cfg.departamento_defecto,
+                "provincia": cfg.provincia_defecto,
+                "fecha_en_letras": fecha_en_letras_contrato(acta.fecha),
+                "locador_texto": redactar_persona_inline(p1),
+                "locatario_texto": redactar_persona_inline(p2),
+                "locador_rol": g1["rol"],
+                "locador_art": g1["art"],
+                "locador_al": g1["al"],
+                "locador_denominado": g1["denominado"],
+                "locatario_rol": g2["rol"],
+                "locatario_art": g2["art"],
+                "locatario_al": g2["al"],
+                "locatario_denominado": g2["denominado"],
+                "direccion_inmueble": c.direccion_inmueble.strip(),
+                "localidad_inmueble": c.localidad_inmueble.strip(),
+                "manzana_lote": (c.manzana_lote or "").strip(),
+                "adrema": (c.adrema or "").strip(),
+                "descripcion_ambientes": (c.descripcion_ambientes or "").strip(),
+                "inventario_muebles": (c.inventario_muebles or "").strip(),
+                "canon_letras": monto_en_letras(c.canon_mensual or 0),
+                "periodo_inicial_letras": ini_let,
+                "ajuste_adverbio": adv,
+                "ajuste_adjetivo": adj,
+                "indice_ajuste": c.indice_ajuste,
+                "forma_pago": c.forma_pago.strip(),
+                "plazo_letras": plazo_en_letras(c.plazo_meses),
+                "fecha_inicio_larga": fecha_larga(c.fecha_inicio),
+                "fecha_fin_larga": fecha_larga(fecha_fin),
+                "destino": c.destino.strip(),
+                "servicios_a_cargo": c.servicios_a_cargo.strip(),
+                "tiene_garante": garante is not None,
+                "garante_texto": redactar_persona_inline(garante.persona) if garante else "",
+                "recibo_sueldo_garante": (garante.recibo_sueldo_garante or "").strip() if garante else "",
+                "en_venta_clausula": c.en_venta_clausula,
+                "ejemplares_letras": numero_a_letras(acta.ejemplares),
+            }
+            es_com = acta.tipo == TipoActa.LOCACION_COMERCIAL
+            registrar(
+                "Contrato de Locación Comercial" if es_com else "Contrato de Locación de Vivienda",
+                "Contratos/Comerciales" if es_com else "Contratos/Viviendas",
+                f"{prefijo}_Contrato_Locacion.docx",
+                "contrato",
+                "locacion_comercial.docx" if es_com else "locacion_vivienda.docx",
+                ctx_loc,
+            )
+
+    # 4. Constancia de Tenencia en Trámite (opcional en Formulario 08)
+    if (
+        acta.tipo == TipoActa.FORMULARIO_08
+        and acta.datos_f08
+        and acta.datos_f08.generar_constancia_tramite
+    ):
+        d = acta.datos_f08
+        # Elegir comprador si existe, sino el primer compareciente
+        comp = next(
+            (c for c in acta.comparecientes if "COMPRADOR" in c.rol.upper()),
+            acta.comparecientes[0],
+        )
+        ctx_const = {
+            "escribana_nombre": cfg.escribana_nombre,
+            "sede_completa": cfg.sede_completa,
+            "telefono": cfg.telefono,
+            "email": cfg.email,
+            "ciudad": cfg.ciudad_defecto,
+            "provincia": cfg.provincia_defecto,
+            "fecha_larga": fecha_larga(acta.fecha),
+            "tipo_rodado_mayus": "MOTOVEHÍCULO" if d.es_moto else "VEHÍCULO",
+            "dominio": d.dominio.strip().upper(),
+            "marca": d.marca.strip().upper(),
+            "tipo_vehiculo": (d.tipo_vehiculo or "").strip().upper(),
+            "modelo_vehiculo": (d.modelo_vehiculo or "").strip().upper(),
+            "registro_seccional": d.registro_seccional.strip(),
+            "texto_comprador": redactar_persona_inline(comp.persona),
+        }
+        registrar(
+            "Constancia de Tenencia en Trámite",
+            "Constancias_Tramite",
+            f"{prefijo}_Constancia_Tramite.docx",
+            "constancia",
+            "constancia_tramite.docx",
+            ctx_const,
+        )
+
+    # 5. Autorización parental para menor (opcional en Cartilla)
+    if (
+        acta.tipo == TipoActa.CARTILLA_INGRESO
+        and acta.datos_cartilla
+        and acta.datos_cartilla.es_menor_con_autorizacion
+        and acta.datos_cartilla.generar_autorizacion_docx
+    ):
+        autorizantes = [c for c in acta.comparecientes if not c.es_menor]
+        menores = [c for c in acta.comparecientes if c.es_menor]
+        if autorizantes and menores:
+            menor = menores[0]
+            if len(autorizantes) == 1:
+                a0 = autorizantes[0].persona
+                art_abajo = "la abajo firmante" if a0.sexo == Sexo.FEMENINO else "el abajo firmante"
+                aut_intro = f"{art_abajo} {redactar_persona_inline(a0)},"
+                dicen_v = "DICE"
+            else:
+                aut_intro = "los abajo firmantes " + " y ".join(redactar_persona_inline(a.persona) for a in autorizantes) + ","
+                dicen_v = "DICEN"
+
+            ctx_aut = {
+                "ciudad": cfg.ciudad_defecto,
+                "departamento": cfg.departamento_defecto,
+                "provincia": cfg.provincia_defecto,
+                "fecha_en_letras": fecha_en_letras_contrato(acta.fecha),
+                "autorizantes_intro": aut_intro,
+                "dicen_verbo": dicen_v,
+                "hijo_a_texto": "su hija" if menor.persona.sexo == Sexo.FEMENINO else "su hijo",
+                "menor_texto": redactar_persona_inline(menor.persona),
+                "menor_nombre_completo": f"{menor.persona.nombre.strip()} {menor.persona.apellido.strip()}",
+                "institucion_destino": (
+                    acta.datos_cartilla.institucion_destino_autorizacion
+                    or acta.datos_cartilla.institucion
+                ),
+                "acta_nacimiento_texto": (menor.acta_nacimiento_texto or "el Acta de Nacimiento exhibida en este acto").strip(),
+            }
+            registrar(
+                "Autorización Parental (Menor)",
+                "Autorizaciones",
+                f"{prefijo}_Autorizacion_Menor.docx",
+                "autorizacion",
+                "autorizacion_menor.docx",
+                ctx_aut,
+            )
+
+    return generados, otorgantes_resumen, resumen_doc, advertencias
+
+
+def generar_fotocopia_docx(
+    req: FotocopiaRequest,
+    cfg: ConfiguracionSistema,
+    documentos_root: Path,
+) -> ArchivoGenerado:
+    """Genera el .docx calibrado de certificación de fotocopias (22.5 x 17.5 cm)."""
+    prefijo = "A la fotocopia:" if req.cantidad_fojas == 1 else "A las fotocopias:"
+    desc = req.descripcion.strip()
+    if not desc.endswith("."):
+        desc += "."
+
+    ctx = {
+        "cantidad_letras": numero_a_letras(req.cantidad_fojas),
+        "caracter_fotocopia": cfg.escribana_caracter_fotocopia,
+        "registro_numero": cfg.registro_numero,
+        "departamento_fotocopia": cfg.departamento_fotocopia,
+        "ciudad_fecha_fotocopia": f"{cfg.ciudad_defecto}, {cfg.provincia_defecto}, {fecha_larga(req.fecha)}.-",
+        "prefijo_fotocopia": prefijo,
+        "descripcion": desc,
+    }
+
+    slug = _slug_archivo(req.titular_referencia or desc, 36)
+    nombre = f"Fotocopia_{req.fecha.isoformat()}_{slug}.docx"
+    rel = Path(str(req.fecha.year)) / "Fotocopias" / nombre
+    _render_plantilla("fotocopia.docx", ctx, documentos_root / rel)
+
+    return ArchivoGenerado(
+        etiqueta="Certificación de Fotocopia",
+        nombre_archivo=nombre,
+        ruta_relativa=str(rel).replace("\\", "/"),
+        tipo_archivo="fotocopia",
+    )
+
+
+def generar_indice_libro_docx(
+    libro: str,
+    actas: list,
+    cfg: ConfiguracionSistema,
+    documentos_root: Path,
+) -> ArchivoGenerado:
+    """Genera el Índice actualizado del Libro de Certificaciones en .docx listo para imprimir."""
+    ordenadas = sorted(actas, key=lambda a: (a.numero_acta, a.fecha))
+    filas = [
+        {
+            "numero_acta": f"{a.numero_acta:02d}",
+            "fecha": fecha_corta_barra(a.fecha),
+            "documento": a.resumen_documento,
+            "otorgantes": a.resumen_otorgantes,
+            "folio_obs": a.folio_actuacion,
+        }
+        for a in ordenadas
+    ]
+    ctx = {
+        "libro": libro.upper(),
+        "escribana_nombre": cfg.escribana_nombre,
+        "escribana_caracter": cfg.escribana_caracter,
+        "fecha_generacion": fecha_corta_barra(date.today()),
+        "filas": filas,
+    }
+    anio = str(date.today().year)
+    nombre = f"INDICE_LIBRO_{_slug_archivo(libro, 10)}.docx"
+    rel = Path(anio) / "Indices" / nombre
+    _render_plantilla("indice_libro.docx", ctx, documentos_root / rel)
+
+    return ArchivoGenerado(
+        etiqueta=f"Índice del Libro {libro.upper()}",
+        nombre_archivo=nombre,
+        ruta_relativa=str(rel).replace("\\", "/"),
+        tipo_archivo="indice",
+    )
