@@ -9,6 +9,8 @@ frontend/node_modules/
 frontend/dist/
 frontend/*.tsbuildinfo
 backend/local_settings.json
+backend/escritorio.log
+backend/.webview_cache/
 
 # Datos de clientes reales (se guardan en Google Drive, nunca en Git)
 datos_prueba/
