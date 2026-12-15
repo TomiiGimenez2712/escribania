@@ -142,14 +142,14 @@ export const PersonaFormCard: React.FC<PersonaFormCardProps> = ({
   }
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-5">
+    <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-5 dark:border-slate-700 dark:bg-slate-800/60">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <span className="rounded-lg bg-notaria-600 px-3 py-1 text-sm font-bold text-white">
+          <span className="rounded-lg bg-notaria-600 px-3 py-1 text-sm font-bold text-white dark:bg-sky-600">
             {titulo}
           </span>
           {valor.persona_id && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300">
               <UserCheck className="h-3.5 w-3.5" /> En agenda
             </span>
           )}
@@ -159,7 +159,7 @@ export const PersonaFormCard: React.FC<PersonaFormCardProps> = ({
           <button
             type="button"
             onClick={() => setMostrarLector((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-notaria-200 bg-white px-3 py-1.5 text-sm font-semibold text-notaria-700 hover:bg-notaria-50"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-notaria-200 bg-white px-3 py-1.5 text-sm font-semibold text-notaria-700 hover:bg-notaria-50 dark:border-slate-600 dark:bg-slate-800 dark:text-sky-300 dark:hover:bg-slate-700"
           >
             <QrCode className="h-4 w-4" />
             Leer código DNI
@@ -168,7 +168,7 @@ export const PersonaFormCard: React.FC<PersonaFormCardProps> = ({
             <button
               type="button"
               onClick={onEliminar}
-              className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-sm font-semibold text-rose-700 hover:bg-rose-50"
+              className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-sm font-semibold text-rose-700 hover:bg-rose-50 dark:border-rose-800 dark:bg-slate-800 dark:text-rose-400 dark:hover:bg-rose-950/50"
             >
               <Trash2 className="h-4 w-4" />
               Quitar
@@ -195,22 +195,22 @@ export const PersonaFormCard: React.FC<PersonaFormCardProps> = ({
           />
         </div>
         {mostrarLista && sugerencias.length > 0 && (
-          <div className="absolute z-20 mt-1 w-full rounded-xl border border-slate-200 bg-white py-1 shadow-lg">
+          <div className="absolute z-20 mt-1 w-full rounded-xl border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-800">
             {sugerencias.map((per) => (
               <button
                 key={per.id}
                 type="button"
                 onMouseDown={() => elegirDeAgenda(per)}
-                className="flex w-full items-center justify-between px-4 py-2.5 text-left hover:bg-notaria-50"
+                className="flex w-full items-center justify-between px-4 py-2.5 text-left hover:bg-notaria-50 dark:hover:bg-slate-700"
               >
                 <div>
-                  <span className="font-bold text-slate-800">
+                  <span className="font-bold text-slate-800 dark:text-slate-100">
                     {per.apellido}, {per.nombre}
                   </span>
-                  <span className="ml-2 text-sm text-slate-500">DNI {per.dni}</span>
+                  <span className="ml-2 text-sm text-slate-500 dark:text-slate-400">DNI {per.dni}</span>
                 </div>
                 {per.es_frecuente && (
-                  <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">
+                  <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800 dark:bg-amber-900/60 dark:text-amber-300">
                     Frecuente
                   </span>
                 )}
@@ -222,8 +222,8 @@ export const PersonaFormCard: React.FC<PersonaFormCardProps> = ({
 
       {/* Lector de código de barras PDF417 del DNI */}
       {mostrarLector && (
-        <div className="mb-4 rounded-xl border border-notaria-200 bg-notaria-50 p-4">
-          <label className="etiqueta-campo text-notaria-800">
+        <div className="mb-4 rounded-xl border border-notaria-200 bg-notaria-50 p-4 dark:border-sky-800 dark:bg-sky-950/40">
+          <label className="etiqueta-campo text-notaria-800 dark:text-sky-300">
             Escanee o pegue el código de barras del dorso del DNI (PDF417)
           </label>
           <div className="flex gap-2">
@@ -318,8 +318,8 @@ export const PersonaFormCard: React.FC<PersonaFormCardProps> = ({
               }
               className={`rounded-xl border-2 px-3 py-3 text-sm font-bold transition ${
                 p.sexo === 'M'
-                  ? 'border-notaria-600 bg-notaria-600 text-white shadow-sm'
-                  : 'border-slate-300 bg-white text-slate-700 hover:border-notaria-300'
+                  ? 'border-notaria-600 bg-notaria-600 text-white shadow-sm dark:border-sky-500 dark:bg-sky-600'
+                  : 'border-slate-300 bg-white text-slate-700 hover:border-notaria-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200'
               }`}
             >
               Masculino
@@ -333,8 +333,8 @@ export const PersonaFormCard: React.FC<PersonaFormCardProps> = ({
               }
               className={`rounded-xl border-2 px-3 py-3 text-sm font-bold transition ${
                 p.sexo === 'F'
-                  ? 'border-notaria-600 bg-notaria-600 text-white shadow-sm'
-                  : 'border-slate-300 bg-white text-slate-700 hover:border-notaria-300'
+                  ? 'border-notaria-600 bg-notaria-600 text-white shadow-sm dark:border-sky-500 dark:bg-sky-600'
+                  : 'border-slate-300 bg-white text-slate-700 hover:border-notaria-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200'
               }`}
             >
               Femenino
@@ -432,8 +432,8 @@ export const PersonaFormCard: React.FC<PersonaFormCardProps> = ({
 
       {/* Campos opcionales para menor / garante */}
       {mostrarCamposMenor && valor.es_menor && (
-        <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4">
-          <label className="etiqueta-campo text-amber-900">
+        <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-950/40">
+          <label className="etiqueta-campo text-amber-900 dark:text-amber-300">
             Acreditación del vínculo (Acta de Nacimiento del menor)
           </label>
           <input

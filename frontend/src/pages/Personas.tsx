@@ -85,8 +85,8 @@ export const Personas: React.FC<PersonasProps> = ({ personas, onRefrescar }) => 
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="text-3xl font-extrabold text-slate-900">Agenda de Clientes y Propietarios</h2>
-          <p className="mt-1 text-base text-slate-600">
+          <h2 className="text-3xl font-extrabold text-slate-900 dark:text-white">Agenda de Clientes y Propietarios</h2>
+          <p className="mt-1 text-base text-slate-600 dark:text-slate-400">
             Cada persona que cargás en un acta se guarda sola acá. Marcá con estrella los propietarios habituales (ej. Raúl Piazza, Cyntia Zalazar, Natalia Repiso).
           </p>
         </div>
@@ -104,7 +104,7 @@ export const Personas: React.FC<PersonasProps> = ({ personas, onRefrescar }) => 
             personasAgenda={[]}
             onChange={setFormComp}
           />
-          <label className="flex cursor-pointer items-center gap-2.5 text-base font-semibold text-slate-800">
+          <label className="flex cursor-pointer items-center gap-2.5 text-base font-semibold text-slate-800 dark:text-slate-200">
             <input
               type="checkbox"
               checked={formComp.persona.es_frecuente}
@@ -147,23 +147,23 @@ export const Personas: React.FC<PersonasProps> = ({ personas, onRefrescar }) => 
             Todavía no hay clientes cargados.
           </div>
         ) : (
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-slate-100 dark:divide-slate-800">
             {filtradas.map((p) => (
               <div key={p.id} className="flex flex-wrap items-center justify-between gap-3 py-3.5">
                 <div className="flex items-start gap-3">
                   <button
                     type="button"
                     onClick={() => toggleFrecuente(p)}
-                    className={`mt-1 ${p.es_frecuente ? 'text-amber-500' : 'text-slate-300 hover:text-amber-400'}`}
+                    className={`mt-1 ${p.es_frecuente ? 'text-amber-500' : 'text-slate-300 hover:text-amber-400 dark:text-slate-600'}`}
                     title="Marcar o desmarcar como frecuente"
                   >
                     <Star className="h-5 w-5 fill-current" />
                   </button>
                   <div>
-                    <div className="text-base font-bold text-slate-900">
+                    <div className="text-base font-bold text-slate-900 dark:text-white">
                       {p.apellido}, {p.nombre}
                     </div>
-                    <div className="text-sm text-slate-600">
+                    <div className="text-sm text-slate-600 dark:text-slate-400">
                       DNI {p.dni} {p.cuil ? `· CUIL ${p.cuil}` : ''} · {p.domicilio} ({p.localidad})
                     </div>
                   </div>

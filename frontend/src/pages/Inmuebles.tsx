@@ -90,8 +90,8 @@ export const Inmuebles: React.FC<InmueblesProps> = ({ inmuebles, personas, onRef
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="text-3xl font-extrabold text-slate-900">Inmuebles Frecuentes</h2>
-          <p className="mt-1 text-base text-slate-600">
+          <h2 className="text-3xl font-extrabold text-slate-900 dark:text-white">Inmuebles Frecuentes</h2>
+          <p className="mt-1 text-base text-slate-600 dark:text-slate-400">
             Cargá una vez las propiedades que se alquilan o dan en comodato seguido (La Única, locales de Cyntia, Raúl Piazza, etc.). Al elegirlas en un contrato, se completan solas con su propietario.
           </p>
         </div>
@@ -103,7 +103,7 @@ export const Inmuebles: React.FC<InmueblesProps> = ({ inmuebles, personas, onRef
 
       {mostrarForm && (
         <form onSubmit={guardar} className="tarjeta space-y-4">
-          <h3 className="text-lg font-bold text-slate-900">
+          <h3 className="text-lg font-bold text-slate-900 dark:text-white">
             {editId ? 'Editar Inmueble' : 'Nuevo Inmueble Frecuente'}
           </h3>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -197,20 +197,20 @@ export const Inmuebles: React.FC<InmueblesProps> = ({ inmuebles, personas, onRef
           inmuebles.map((inm) => (
             <div key={inm.id} className="tarjeta flex flex-col justify-between gap-3">
               <div>
-                <h3 className="text-lg font-bold text-slate-900">{inm.alias}</h3>
-                <p className="text-sm font-medium text-slate-700">
+                <h3 className="text-lg font-bold text-slate-900 dark:text-white">{inm.alias}</h3>
+                <p className="text-sm font-medium text-slate-700 dark:text-slate-300">
                   {inm.direccion} · {inm.localidad} {inm.adrema ? `· Adrema ${inm.adrema}` : ''}
                 </p>
                 {nombrePropietario(inm.propietario_id) && (
-                  <p className="mt-1 text-xs font-bold text-notaria-600">
+                  <p className="mt-1 text-xs font-bold text-notaria-600 dark:text-sky-400">
                     Propietario: {nombrePropietario(inm.propietario_id)}
                   </p>
                 )}
                 {inm.descripcion_ambientes && (
-                  <p className="mt-2 text-xs text-slate-600">{inm.descripcion_ambientes}</p>
+                  <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">{inm.descripcion_ambientes}</p>
                 )}
               </div>
-              <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
+              <div className="flex justify-end gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
                 <button type="button" onClick={() => abrirEditar(inm)} className="btn-secundario text-sm">
                   <Edit3 className="h-4 w-4" />
                   Editar

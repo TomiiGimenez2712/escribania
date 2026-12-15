@@ -55,19 +55,19 @@ export const Fotocopias: React.FC<FotocopiasProps> = ({ registros, onCreada }) =
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-3xl font-extrabold text-slate-900">Certificación de Fotocopias</h2>
-        <p className="mt-1 text-base text-slate-600">
+        <h2 className="text-3xl font-extrabold text-slate-900 dark:text-white">Certificación de Fotocopias</h2>
+        <p className="mt-1 text-base text-slate-600 dark:text-slate-400">
           Genera el Word calibrado para la hoja de fotocopias (22,5 × 17,5 cm). La cantidad se pasa a letras automáticamente.
         </p>
       </div>
 
       {ultima && (
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border-2 border-emerald-300 bg-emerald-50 p-5">
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border-2 border-emerald-300 bg-emerald-50 p-5 dark:border-emerald-700 dark:bg-emerald-950/40">
           <div className="flex items-center gap-3">
-            <CheckCircle2 className="h-7 w-7 text-emerald-600" />
+            <CheckCircle2 className="h-7 w-7 text-emerald-600 dark:text-emerald-400" />
             <div>
-              <div className="text-lg font-bold text-emerald-950">¡Fotocopia lista para imprimir!</div>
-              <div className="text-sm text-emerald-800">{ultima.archivo_generado.nombre_archivo}</div>
+              <div className="text-lg font-bold text-emerald-950 dark:text-emerald-200">¡Fotocopia lista para imprimir!</div>
+              <div className="text-sm text-emerald-800 dark:text-emerald-300">{ultima.archivo_generado.nombre_archivo}</div>
             </div>
           </div>
           <div className="flex gap-2">
@@ -152,18 +152,18 @@ export const Fotocopias: React.FC<FotocopiasProps> = ({ registros, onCreada }) =
 
       {/* Historial reciente */}
       <div className="tarjeta">
-        <h3 className="mb-4 text-lg font-bold text-slate-900">Últimas certificaciones de fotocopias</h3>
+        <h3 className="mb-4 text-lg font-bold text-slate-900 dark:text-white">Últimas certificaciones de fotocopias</h3>
         {registros.length === 0 ? (
-          <p className="text-sm text-slate-500">Aún no se generaron fotocopias desde el sistema.</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400">Aún no se generaron fotocopias desde el sistema.</p>
         ) : (
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-slate-100 dark:divide-slate-800">
             {registros.slice(0, 10).map((r) => (
               <div key={r.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                 <div>
-                  <div className="text-sm font-bold text-slate-900">
+                  <div className="text-sm font-bold text-slate-900 dark:text-white">
                     {r.fecha} · {r.cantidad_fojas} {r.cantidad_fojas === 1 ? 'foja' : 'fojas'}
                   </div>
-                  <div className="text-sm text-slate-600">{r.descripcion}</div>
+                  <div className="text-sm text-slate-600 dark:text-slate-400">{r.descripcion}</div>
                 </div>
                 <button
                   type="button"

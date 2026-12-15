@@ -44,15 +44,15 @@ export const Configuracion: React.FC<ConfiguracionProps> = ({
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
       <div>
-        <h2 className="text-3xl font-extrabold text-slate-900">Configuración General</h2>
-        <p className="mt-1 text-base text-slate-600">
+        <h2 className="text-3xl font-extrabold text-slate-900 dark:text-white">Configuración General</h2>
+        <p className="mt-1 text-base text-slate-600 dark:text-slate-400">
           Ajustá los datos de la escribanía, el modo de impresión del Libro A4 y la carpeta sincronizada con Google Drive.
         </p>
       </div>
 
       {guardadoOk && (
-        <div className="flex items-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-5 py-3.5 font-bold text-emerald-900">
-          <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+        <div className="flex items-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-5 py-3.5 font-bold text-emerald-900 dark:border-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-200">
+          <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
           ¡Configuración guardada y sincronizada!
         </div>
       )}
@@ -60,10 +60,10 @@ export const Configuracion: React.FC<ConfiguracionProps> = ({
       {/* Modo de impresión del Libro A4 */}
       <div className="tarjeta space-y-4">
         <div className="flex items-center gap-2">
-          <Printer className="h-5 w-5 text-notaria-600" />
-          <h3 className="text-xl font-bold text-slate-900">Cómo imprimir la hoja del Libro de Requerimientos (A4)</h3>
+          <Printer className="h-5 w-5 text-notaria-600 dark:text-sky-400" />
+          <h3 className="text-xl font-bold text-slate-900 dark:text-white">Cómo imprimir la hoja del Libro de Requerimientos (A4)</h3>
         </div>
-        <p className="text-sm text-slate-600">
+        <p className="text-sm text-slate-600 dark:text-slate-400">
           Elegí si querés que el sistema genere el Libro listo para imprimir en <strong>1 sola pasada</strong>, el formato tradicional de <strong>2 pasadas</strong> (sin tener que pintar nada de blanco a mano), o <strong>ambos</strong> mientras probás la alineación en tu impresora.
         </p>
 
@@ -93,12 +93,12 @@ export const Configuracion: React.FC<ConfiguracionProps> = ({
               onClick={() => setForm({ ...form, modo_impresion_libro: val })}
               className={`rounded-xl border-2 p-4 text-left transition ${
                 form.modo_impresion_libro === val
-                  ? 'border-notaria-600 bg-notaria-50'
-                  : 'border-slate-200 bg-white hover:border-notaria-300'
+                  ? 'border-notaria-600 bg-notaria-50 dark:border-sky-500 dark:bg-sky-950/40'
+                  : 'border-slate-200 bg-white hover:border-notaria-300 dark:border-slate-700 dark:bg-slate-800 dark:hover:border-sky-600'
               }`}
             >
-              <div className="font-bold text-slate-900">{tit}</div>
-              <div className="mt-1 text-xs leading-relaxed text-slate-600">{desc}</div>
+              <div className="font-bold text-slate-900 dark:text-white">{tit}</div>
+              <div className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-400">{desc}</div>
             </button>
           ))}
         </div>
@@ -108,8 +108,8 @@ export const Configuracion: React.FC<ConfiguracionProps> = ({
       <div className="tarjeta space-y-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Cloud className="h-5 w-5 text-emerald-600" />
-            <h3 className="text-xl font-bold text-slate-900">Sincronización con Google Drive (múltiples PCs)</h3>
+            <Cloud className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
+            <h3 className="text-xl font-bold text-slate-900 dark:text-white">Sincronización con Google Drive (múltiples PCs)</h3>
           </div>
           <button type="button" onClick={onAbrirCarpeta} className="btn-secundario text-sm">
             <FolderOpen className="h-4 w-4" />
@@ -149,7 +149,7 @@ export const Configuracion: React.FC<ConfiguracionProps> = ({
 
       {/* Datos de la Escribana y Libro actual */}
       <div className="tarjeta space-y-4">
-        <h3 className="text-xl font-bold text-slate-900">Datos de la Escribana y Numeración</h3>
+        <h3 className="text-xl font-bold text-slate-900 dark:text-white">Datos de la Escribana y Numeración</h3>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           <div>
             <label className="etiqueta-campo">Nombre de la Escribana</label>

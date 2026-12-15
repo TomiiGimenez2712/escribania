@@ -62,8 +62,8 @@ export const HistorialActas: React.FC<HistorialActasProps> = ({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="text-3xl font-extrabold text-slate-900">Historial de Actas e Índice</h2>
-          <p className="mt-1 text-base text-slate-600">
+          <h2 className="text-3xl font-extrabold text-slate-900 dark:text-white">Historial de Actas e Índice</h2>
+          <p className="mt-1 text-base text-slate-600 dark:text-slate-400">
             Buscá cualquier acta por apellido, número o foja, abrí sus Word o imprimí el Índice del Libro actualizado.
           </p>
         </div>
@@ -108,18 +108,18 @@ export const HistorialActas: React.FC<HistorialActasProps> = ({
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded-lg bg-notaria-600 px-3 py-1 text-sm font-extrabold text-white">
+                    <span className="rounded-lg bg-notaria-600 px-3 py-1 text-sm font-extrabold text-white dark:bg-sky-600">
                       Acta N° {a.numero_acta} · Libro {a.libro}
                     </span>
-                    <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-sm font-semibold text-slate-700">
+                    <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-sm font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
                       {a.fecha}
                     </span>
-                    <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-sm font-semibold text-slate-700">
+                    <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-sm font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
                       Foja {a.folio_actuacion}
                     </span>
                   </div>
-                  <h3 className="mt-2 text-lg font-bold text-slate-900">{a.resumen_otorgantes}</h3>
-                  <p className="text-sm text-slate-600">{a.resumen_documento}</p>
+                  <h3 className="mt-2 text-lg font-bold text-slate-900 dark:text-white">{a.resumen_otorgantes}</h3>
+                  <p className="text-sm text-slate-600 dark:text-slate-400">{a.resumen_documento}</p>
                 </div>
 
                 <div className="flex items-center gap-2">
@@ -142,20 +142,20 @@ export const HistorialActas: React.FC<HistorialActasProps> = ({
                 </div>
               </div>
 
-              <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-3">
+              <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
                 {a.archivos_generados.map((arch) => (
-                  <div key={arch.ruta_relativa} className="inline-flex overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+                  <div key={arch.ruta_relativa} className="inline-flex overflow-hidden rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800">
                     <button
                       type="button"
                       onClick={() => abrirEnWord(arch.ruta_relativa)}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-bold text-notaria-700 hover:bg-notaria-50"
+                      className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-bold text-notaria-700 hover:bg-notaria-50 dark:text-sky-300 dark:hover:bg-slate-700"
                     >
                       <ExternalLink className="h-4 w-4" />
                       {arch.etiqueta}
                     </button>
                     <a
                       href={api.urlDescarga(arch.ruta_relativa)}
-                      className="inline-flex items-center border-l border-slate-200 px-2.5 text-slate-500 hover:bg-slate-100"
+                      className="inline-flex items-center border-l border-slate-200 px-2.5 text-slate-500 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700"
                       title="Descargar archivo .docx"
                     >
                       <Download className="h-4 w-4" />

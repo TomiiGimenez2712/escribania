@@ -549,14 +549,14 @@ export const NuevaActa: React.FC<NuevaActaProps> = ({
   if (actaGenerada) {
     return (
       <div className="space-y-6">
-        <div className="rounded-2xl border-2 border-emerald-300 bg-emerald-50 p-7">
+        <div className="rounded-2xl border-2 border-emerald-300 bg-emerald-50 p-7 dark:border-emerald-700 dark:bg-emerald-950/40">
           <div className="flex items-start gap-4">
-            <CheckCircle2 className="h-10 w-10 shrink-0 text-emerald-600" />
+            <CheckCircle2 className="h-10 w-10 shrink-0 text-emerald-600 dark:text-emerald-400" />
             <div>
-              <h2 className="text-2xl font-extrabold text-emerald-950">
+              <h2 className="text-2xl font-extrabold text-emerald-950 dark:text-emerald-200">
                 ¡Listo! Acta N° {actaGenerada.numero_acta} (Libro {actaGenerada.libro}) generada
               </h2>
-              <p className="mt-1 text-base text-emerald-900">
+              <p className="mt-1 text-base text-emerald-900 dark:text-emerald-300">
                 Todos los archivos ya quedaron guardados en tu carpeta de Google Drive y el Índice del Libro se actualizó solo.
               </p>
             </div>
@@ -564,12 +564,12 @@ export const NuevaActa: React.FC<NuevaActaProps> = ({
         </div>
 
         {actaGenerada.advertencias.length > 0 && (
-          <div className="rounded-2xl border border-amber-300 bg-amber-50 p-5">
-            <div className="flex items-center gap-2 font-bold text-amber-900">
-              <AlertTriangle className="h-5 w-5 text-amber-600" />
+          <div className="rounded-2xl border border-amber-300 bg-amber-50 p-5 dark:border-amber-700 dark:bg-amber-950/40">
+            <div className="flex items-center gap-2 font-bold text-amber-900 dark:text-amber-300">
+              <AlertTriangle className="h-5 w-5 text-amber-600 dark:text-amber-400" />
               Recomendación antes de imprimir en foja numerada:
             </div>
-            <ul className="mt-2 list-disc space-y-1 pl-6 text-sm text-amber-900">
+            <ul className="mt-2 list-disc space-y-1 pl-6 text-sm text-amber-900 dark:text-amber-200">
               {actaGenerada.advertencias.map((adv, idx) => (
                 <li key={idx}>{adv}</li>
               ))}
@@ -578,18 +578,18 @@ export const NuevaActa: React.FC<NuevaActaProps> = ({
         )}
 
         <div className="tarjeta space-y-4">
-          <h3 className="text-xl font-bold text-slate-900">
+          <h3 className="text-xl font-bold text-slate-900 dark:text-white">
             Documentos listos para imprimir ({actaGenerada.archivos_generados.length})
           </h3>
           <div className="grid grid-cols-1 gap-3">
             {actaGenerada.archivos_generados.map((arch) => (
               <div
                 key={arch.ruta_relativa}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-5 py-4"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-5 py-4 dark:border-slate-700 dark:bg-slate-800/70"
               >
                 <div>
-                  <div className="text-lg font-bold text-slate-900">{arch.etiqueta}</div>
-                  <div className="text-sm text-slate-500">{arch.nombre_archivo}</div>
+                  <div className="text-lg font-bold text-slate-900 dark:text-white">{arch.etiqueta}</div>
+                  <div className="text-sm text-slate-500 dark:text-slate-400">{arch.nombre_archivo}</div>
                 </div>
                 <div className="flex gap-2">
                   <button
@@ -632,12 +632,12 @@ export const NuevaActa: React.FC<NuevaActaProps> = ({
     <form onSubmit={handleSubmit} className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="text-3xl font-extrabold text-slate-900">
+          <h2 className="text-3xl font-extrabold text-slate-900 dark:text-white">
             {actaEditando
               ? `Editando Acta N° ${actaEditando.numero_acta} (Libro ${actaEditando.libro})`
               : 'Nueva Acta y Documentos'}
           </h2>
-          <p className="mt-1 text-base text-slate-600">
+          <p className="mt-1 text-base text-slate-600 dark:text-slate-400">
             {actaEditando
               ? 'Corregí lo que necesites y apretá Guardar: se regeneran automáticamente todos los archivos Word con los datos corregidos.'
               : 'Completá los 3 pasos. Las fechas en letras, el CUIL, los géneros y el Libro se completan solos.'}
@@ -652,7 +652,7 @@ export const NuevaActa: React.FC<NuevaActaProps> = ({
 
       {/* Selector de tipo */}
       <div className="tarjeta">
-        <div className="mb-3 text-sm font-bold uppercase tracking-wider text-notaria-600">
+        <div className="mb-3 text-sm font-bold uppercase tracking-wider text-notaria-600 dark:text-sky-400">
           Paso 1 · Elegí el tipo de trámite y verificá la numeración
         </div>
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
@@ -672,8 +672,8 @@ export const NuevaActa: React.FC<NuevaActaProps> = ({
               onClick={() => cambiarTipo(id)}
               className={`rounded-xl border-2 px-3 py-3 text-sm font-bold transition ${
                 tipo === id
-                  ? 'border-notaria-600 bg-notaria-600 text-white shadow-sm'
-                  : 'border-slate-200 bg-white text-slate-700 hover:border-notaria-300'
+                  ? 'border-notaria-600 bg-notaria-600 text-white shadow-sm dark:border-sky-500 dark:bg-sky-600'
+                  : 'border-slate-200 bg-white text-slate-700 hover:border-notaria-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-sky-500'
               }`}
             >
               {label}
@@ -740,7 +740,7 @@ export const NuevaActa: React.FC<NuevaActaProps> = ({
 
       {/* Paso 2: Datos específicos del trámite */}
       <div className="tarjeta space-y-5">
-        <div className="text-sm font-bold uppercase tracking-wider text-notaria-600">
+        <div className="text-sm font-bold uppercase tracking-wider text-notaria-600 dark:text-sky-400">
           Paso 2 · Datos del trámite
         </div>
 
@@ -763,8 +763,8 @@ export const NuevaActa: React.FC<NuevaActaProps> = ({
                     onClick={() => cambiarVarianteF08(v)}
                     className={`rounded-xl border-2 px-3 py-2.5 text-sm font-bold ${
                       varianteF08 === v
-                        ? 'border-notaria-600 bg-notaria-50 text-notaria-800'
-                        : 'border-slate-200 bg-white text-slate-600'
+                        ? 'border-notaria-600 bg-notaria-50 text-notaria-800 dark:border-sky-500 dark:bg-sky-950/50 dark:text-sky-300'
+                        : 'border-slate-200 bg-white text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
                     }`}
                   >
                     {txt}
@@ -833,8 +833,8 @@ export const NuevaActa: React.FC<NuevaActaProps> = ({
                       onClick={() => toggleRubro(rubros08, setRubros08, letra)}
                       className={`h-10 w-10 rounded-lg border-2 text-sm font-extrabold transition ${
                         sel
-                          ? 'border-notaria-600 bg-notaria-600 text-white'
-                          : 'border-slate-200 bg-white text-slate-500'
+                          ? 'border-notaria-600 bg-notaria-600 text-white dark:border-sky-500 dark:bg-sky-600'
+                          : 'border-slate-200 bg-white text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400'
                       }`}
                     >
                       {letra}
@@ -846,8 +846,8 @@ export const NuevaActa: React.FC<NuevaActaProps> = ({
 
             {/* Opciones extra: F04 + Constancia en trámite */}
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-                <label className="flex cursor-pointer items-center gap-3 text-base font-bold text-slate-800">
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-800/60">
+                <label className="flex cursor-pointer items-center gap-3 text-base font-bold text-slate-800 dark:text-slate-200">
                   <input
                     type="checkbox"
                     checked={incluirF04}
@@ -885,8 +885,8 @@ export const NuevaActa: React.FC<NuevaActaProps> = ({
                 )}
               </div>
 
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-                <label className="flex cursor-pointer items-center gap-3 text-base font-bold text-slate-800">
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-800/60">
+                <label className="flex cursor-pointer items-center gap-3 text-base font-bold text-slate-800 dark:text-slate-200">
                   <input
                     type="checkbox"
                     checked={generarConstancia}
@@ -922,8 +922,8 @@ export const NuevaActa: React.FC<NuevaActaProps> = ({
           <div className="space-y-5">
             {/* Selector de inmueble frecuente */}
             {inmuebles.length > 0 && (
-              <div className="rounded-xl border border-notaria-200 bg-notaria-50/70 p-4">
-                <label className="etiqueta-campo text-notaria-900">
+              <div className="rounded-xl border border-notaria-200 bg-notaria-50/70 p-4 dark:border-sky-800 dark:bg-sky-950/30">
+                <label className="etiqueta-campo text-notaria-900 dark:text-sky-300">
                   <Sparkles className="mr-1 inline h-4 w-4" />
                   ¿Es un inmueble frecuente ya guardado? (Completa dirección, Adrema, muebles y propietario)
                 </label>
@@ -953,12 +953,12 @@ export const NuevaActa: React.FC<NuevaActaProps> = ({
                   }}
                   className={`rounded-xl border-2 p-3.5 text-left transition ${
                     generarContratoDocx && !noEsDeAutoria
-                      ? 'border-notaria-600 bg-notaria-50'
-                      : 'border-slate-200 bg-white hover:border-notaria-300'
+                      ? 'border-notaria-600 bg-notaria-50 dark:border-sky-500 dark:bg-sky-950/40'
+                      : 'border-slate-200 bg-white hover:border-notaria-300 dark:border-slate-700 dark:bg-slate-800 dark:hover:border-sky-600'
                   }`}
                 >
-                  <div className="font-bold text-slate-900">Contrato + Certificación + Libro</div>
-                  <div className="mt-0.5 text-xs text-slate-600">
+                  <div className="font-bold text-slate-900 dark:text-white">Contrato + Certificación + Libro</div>
+                  <div className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
                     Redacta el contrato completo en Word junto con la certificación y el libro.
                   </div>
                 </button>
@@ -971,12 +971,12 @@ export const NuevaActa: React.FC<NuevaActaProps> = ({
                   }}
                   className={`rounded-xl border-2 p-3.5 text-left transition ${
                     noEsDeAutoria
-                      ? 'border-notaria-600 bg-notaria-50'
-                      : 'border-slate-200 bg-white hover:border-notaria-300'
+                      ? 'border-notaria-600 bg-notaria-50 dark:border-sky-500 dark:bg-sky-950/40'
+                      : 'border-slate-200 bg-white hover:border-notaria-300 dark:border-slate-700 dark:bg-slate-800 dark:hover:border-sky-600'
                   }`}
                 >
-                  <div className="font-bold text-slate-900">Lo trajeron hecho (no es de autoría)</div>
-                  <div className="mt-0.5 text-xs text-slate-600">
+                  <div className="font-bold text-slate-900 dark:text-white">Lo trajeron hecho (no es de autoría)</div>
+                  <div className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
                     Genera solo Certificación + Libro y agrega la aclaración de que no es de autoría.
                   </div>
                 </button>
@@ -989,12 +989,12 @@ export const NuevaActa: React.FC<NuevaActaProps> = ({
                   }}
                   className={`rounded-xl border-2 p-3.5 text-left transition ${
                     !generarContratoDocx && !noEsDeAutoria
-                      ? 'border-notaria-600 bg-notaria-50'
-                      : 'border-slate-200 bg-white hover:border-notaria-300'
+                      ? 'border-notaria-600 bg-notaria-50 dark:border-sky-500 dark:bg-sky-950/40'
+                      : 'border-slate-200 bg-white hover:border-notaria-300 dark:border-slate-700 dark:bg-slate-800 dark:hover:border-sky-600'
                   }`}
                 >
-                  <div className="font-bold text-slate-900">Solo Certificación + Libro</div>
-                  <div className="mt-0.5 text-xs text-slate-600">
+                  <div className="font-bold text-slate-900 dark:text-white">Solo Certificación + Libro</div>
+                  <div className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
                     Si ya tenés el contrato impreso y solo necesitás la certificación y el libro.
                   </div>
                 </button>
@@ -1098,7 +1098,7 @@ export const NuevaActa: React.FC<NuevaActaProps> = ({
             </div>
 
             {tipo !== 'comodato' && (
-              <div className="space-y-4 rounded-xl border border-indigo-100 bg-indigo-50/50 p-4">
+              <div className="space-y-4 rounded-xl border border-indigo-100 bg-indigo-50/50 p-4 dark:border-indigo-900 dark:bg-indigo-950/30">
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
                   <div>
                     <label className="etiqueta-campo">Alquiler mensual inicial ($) *</label>
@@ -1190,28 +1190,28 @@ export const NuevaActa: React.FC<NuevaActaProps> = ({
                 </div>
 
                 {/* Resumen en vivo de total del contrato, tramos y 1% DGR */}
-                <div className="rounded-xl border border-indigo-200 bg-white p-3.5 text-sm">
+                <div className="rounded-xl border border-indigo-200 bg-white p-3.5 text-sm dark:border-slate-700 dark:bg-slate-900">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-slate-700">
+                    <span className="text-slate-700 dark:text-slate-300">
                       Monto total del contrato:{' '}
-                      <strong className="text-slate-900">
+                      <strong className="text-slate-900 dark:text-white">
                         {formatearPesosAR(resumenAlquiler.totalContrato)}
                       </strong>
                     </span>
-                    <span className="rounded-lg bg-emerald-100 px-3 py-1 font-bold text-emerald-900">
+                    <span className="rounded-lg bg-emerald-100 px-3 py-1 font-bold text-emerald-900 dark:bg-emerald-900/60 dark:text-emerald-300">
                       Sellado D.G.R. automático (1%): {formatearPesosAR(resumenAlquiler.retencionDgr)}
                     </span>
                   </div>
                   {resumenAlquiler.tramos.length > 0 && (
-                    <div className="mt-2.5 border-t border-slate-100 pt-2">
-                      <div className="mb-1.5 text-xs font-bold uppercase tracking-wide text-indigo-700">
+                    <div className="mt-2.5 border-t border-slate-100 pt-2 dark:border-slate-800">
+                      <div className="mb-1.5 text-xs font-bold uppercase tracking-wide text-indigo-700 dark:text-indigo-400">
                         Cronograma con aumento compuesto del {porcentajeAumentoFijo}%:
                       </div>
                       <div className="flex flex-wrap gap-2">
                         {resumenAlquiler.tramos.map((t, i) => (
                           <span
                             key={i}
-                            className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-800"
+                            className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                           >
                             {t.etiqueta}
                           </span>
@@ -1330,8 +1330,8 @@ export const NuevaActa: React.FC<NuevaActaProps> = ({
               />
             </div>
 
-            <div className="flex flex-wrap gap-6 rounded-xl border border-amber-200 bg-amber-50 p-4">
-              <label className="flex cursor-pointer items-center gap-2.5 text-base font-bold text-amber-950">
+            <div className="flex flex-wrap gap-6 rounded-xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-950/40">
+              <label className="flex cursor-pointer items-center gap-2.5 text-base font-bold text-amber-950 dark:text-amber-200">
                 <input
                   type="checkbox"
                   checked={esMenorConAutorizacion}
@@ -1408,7 +1408,7 @@ export const NuevaActa: React.FC<NuevaActaProps> = ({
       {/* Paso 3: Comparecientes */}
       <div className="tarjeta space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="text-sm font-bold uppercase tracking-wider text-notaria-600">
+          <div className="text-sm font-bold uppercase tracking-wider text-notaria-600 dark:text-sky-400">
             Paso 3 · Personas que firman ({comparecientes.length})
           </div>
           <div className="flex gap-2">
