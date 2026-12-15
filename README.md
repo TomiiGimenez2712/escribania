@@ -39,11 +39,14 @@ npm install
 npm run build
 cd ..
 
-# 3. Iniciar el sistema (o hacer doble clic en INICIAR_SISTEMA.bat)
+# 3. Iniciar como programa de escritorio (sin navegador ni ventana negra)
 .\INICIAR_SISTEMA.bat
+
+# (Opcional) Crear el acceso directo con ícono propio "Escribanía López" en el Escritorio de Windows:
+.\CREAR_ACCESO_DIRECTO.bat
 ```
 
-Al ejecutar `INICIAR_SISTEMA.bat`, se abre automáticamente el navegador en `http://127.0.0.1:8000`.
+Al ejecutar `INICIAR_SISTEMA.bat`, `ESCRIBANIA_LOPEZ.vbs` o el acceso directo del Escritorio, el sistema se abre en su **propia ventana de escritorio nativa** (usando WebView2 mediante `pywebview`) y se cierra automáticamente al tocar la **X**. Incluye además botón de **Modo Oscuro / Claro** en la barra lateral.
 
 ### Configurar Google Drive en otra PC (casa o PC de ayuda)
 1. Abrir el sistema -> ir a **Configuración**.

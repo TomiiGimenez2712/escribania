@@ -4,11 +4,12 @@ Esta guía explica paso a paso cómo usar el sistema todos los días.
 
 ---
 
-## 1. Cómo abrir el sistema
+## 1. Cómo abrir el sistema (como un programa más de Windows)
 
-1. Hacé doble clic en el ícono **`INICIAR_SISTEMA`** (tiene forma de ventana negra).
-2. Esperá 2 segundos: se va a abrir automáticamente el navegador con el sistema.
-3. **Importante:** dejá minimizada la ventana negra mientras trabajás. Cuando termines el día, simplemente cerrala.
+1. Hacé doble clic en el acceso directo **`Escribanía López`** en tu Escritorio (o en `ESCRIBANIA_LOPEZ.vbs` / `INICIAR_SISTEMA.bat`).
+2. Se abre directamente una **ventana propia del programa** (sin pestañas del navegador y sin ninguna ventana negra atrás).
+3. Cuando termines de trabajar, cerrá la ventana con la **X** arriba a la derecha como cualquier otro programa (Word o Excel).
+4. **Modo Oscuro / Claro:** abajo en la barra izquierda tenés el botón **“Cambiar a Modo Oscuro”** para descansar la vista cuando trabajás de noche. Cada computadora recuerda su propia preferencia.
 
 ---
 
