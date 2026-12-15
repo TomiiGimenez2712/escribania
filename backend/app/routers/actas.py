@@ -149,6 +149,18 @@ def actualizar_acta(acta_id: str, data: ActaCreate):
         actualizado_en=datetime.now(),
         **data.model_dump(),
     )
+
+    # Limpiar archivos .docx viejos cuyo nombre haya cambiado al editar el acta
+    nuevas_rutas = {a.ruta_relativa for a in archivos}
+    for arch_viejo in existente.archivos_generados:
+        if arch_viejo.ruta_relativa not in nuevas_rutas:
+            p_viejo = repo.documentos_dir / arch_viejo.ruta_relativa
+            if p_viejo.exists():
+                try:
+                    p_viejo.unlink()
+                except OSError:
+                    pass
+
     repo.guardar_acta(actualizada)
 
     actas_libro = repo.listar_actas(libro=actualizada.libro)

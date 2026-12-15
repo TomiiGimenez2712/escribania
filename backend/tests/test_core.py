@@ -295,3 +295,70 @@ def test_fotocopia_y_conflicto_drive(drive_temp: Path):
     conflicto.write_text("{}", encoding="utf-8")
     sync = client.get("/api/configuracion/sincronizacion").json()
     assert len(sync["conflictos_drive"]) == 1
+
+
+def test_editar_acta_y_ancho_fijo_tabla(drive_temp: Path):
+    from docx.oxml.ns import qn
+
+    client = TestClient(app)
+    payload = {
+        "tipo": "comodato",
+        "numero_acta": 125,
+        "libro": "VIII",
+        "fecha": "2026-12-16",
+        "folio_actuacion": "“B”00418880",
+        "ejemplares": 2,
+        "comparecientes": [
+            {
+                "persona": {
+                    "apellido": "GIMENEZ",
+                    "nombre": "TOMAS",
+                    "dni": "44574265",
+                    "sexo": "M",
+                    "estado_civil": "soltero",
+                    "domicilio": "Barrio San Expedito Mz A Casa 3",
+                },
+                "rol": "COMODANTE",
+            },
+            {
+                "persona": {
+                    "apellido": "ROMERO",
+                    "nombre": "PEDRO ALFONZO",
+                    "dni": "24384732",
+                    "sexo": "F",  # Cargado mal inicialmente a propósito
+                    "estado_civil": "soltero",
+                    "domicilio": "Calle Belgrano 500",
+                },
+                "rol": "COMODATARIO",
+            },
+        ],
+        "datos_contrato": {
+            "generar_contrato_docx": True,
+            "direccion_inmueble": "Calle Belgrano 500",
+            "localidad_inmueble": "Santa Lucía",
+            "destino": "VIVIENDA FAMILIAR",
+            "plazo_meses": 12,
+            "fecha_inicio": "2026-12-16",
+        },
+    }
+    creada = client.post("/api/actas", json=payload).json()
+
+    # Ahora editamos el acta corrigiendo el sexo de Pedro a Masculino
+    payload["comparecientes"][1]["persona"]["sexo"] = "M"
+    payload["comparecientes"][1]["persona"]["cuil"] = ""
+    r_edit = client.put(f"/api/actas/{creada['id']}", json=payload)
+    assert r_edit.status_code == 200
+    editada = r_edit.json()
+
+    cert_arch = next(a for a in editada["archivos_generados"] if a["tipo_archivo"] == "certificacion")
+    cert_path = drive_temp / "documentos" / cert_arch["ruta_relativa"]
+    doc = Document(str(cert_path))
+    assert len(doc.tables) == 1
+    tblW_cm = int(doc.tables[0]._tbl.tblPr.find(qn("w:tblW")).get(qn("w:w"))) / 566.929
+    assert tblW_cm <= 14.85, f"Tabla desbordada: {tblW_cm:.2f}cm"
+
+    txt = _leer_todo_docx(cert_path)
+    assert "soltera" not in txt
+    assert "nacida" not in txt
+    assert "20-24384732-" in txt
+

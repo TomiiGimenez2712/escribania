@@ -3,9 +3,10 @@
 Ejecutar desde la raíz del proyecto:
     python backend/templates/build_templates.py
 
-Genera las 12 plantillas .docx limpias, sin errores de tipeo heredados (ej. corrige
-'Sana Lucía' -> 'Santa Lucía') y con las medidas exactas de las fojas preimpresas
-del Colegio de Escribanos de Corrientes.
+Cada fila de los formularios preimpresos (Certificación A4 y Libro) se construye como
+una única tabla Word de ancho fijo (`tblLayout=fixed`) con `tblGrid` en pasos de 1 mm
+y celdas combinadas (`gridSpan`) exactas, garantizando que el ancho total NUNCA exceda
+el área imprimible de la hoja (14,80 cm en Certificación A4; 14,59 cm en Libro).
 """
 
 from __future__ import annotations
@@ -27,116 +28,8 @@ COLOR_OCULTO_LIBRO = RGBColor(0x00, 0x80, 0x80)  # Verde azulado (referencia en 
 COLOR_NEGRO = RGBColor(0x00, 0x00, 0x00)
 
 
-def _sin_bordes_tabla(tabla) -> None:
-    """Elimina todos los bordes visibles de una tabla (para formularios preimpresos)."""
-    tblPr = tabla._tbl.tblPr
-    borders = parse_xml(
-        f'<w:tblBorders {nsdecls("w")}>'
-        '<w:top w:val="none" w:sz="0" w:space="0" w:color="auto"/>'
-        '<w:left w:val="none" w:sz="0" w:space="0" w:color="auto"/>'
-        '<w:bottom w:val="none" w:sz="0" w:space="0" w:color="auto"/>'
-        '<w:right w:val="none" w:sz="0" w:space="0" w:color="auto"/>'
-        '<w:insideH w:val="none" w:sz="0" w:space="0" w:color="auto"/>'
-        '<w:insideV w:val="none" w:sz="0" w:space="0" w:color="auto"/>'
-        "</w:tblBorders>"
-    )
-    tblPr.append(borders)
-
-
-def _cell_margins_zero(cell) -> None:
-    tcPr = cell._tc.get_or_add_tcPr()
-    tcMar = parse_xml(
-        f'<w:tcMar {nsdecls("w")}>'
-        '<w:top w:w="0" w:type="dxa"/>'
-        '<w:left w:w="30" w:type="dxa"/>'
-        '<w:bottom w:w="0" w:type="dxa"/>'
-        '<w:right w:w="30" w:type="dxa"/>'
-        "</w:tcMar>"
-    )
-    tcPr.append(tcMar)
-
-
-def _set_cell_width(cell, width_cm: float) -> None:
-    cell.width = Cm(width_cm)
-    tcPr = cell._tc.get_or_add_tcPr()
-    tcW = tcPr.find(qn("w:tcW"))
-    if tcW is None:
-        tcW = OxmlElement("w:tcW")
-        tcPr.append(tcW)
-    tcW.set(qn("w:w"), str(int(round(width_cm * 566.929))))
-    tcW.set(qn("w:type"), "dxa")
-
-
-def _escribir_celda(
-    cell,
-    texto: str,
-    *,
-    width_cm: float,
-    font_name: str = "Times New Roman",
-    font_size: float = 11.0,
-    hidden: bool = False,
-    color: Optional[RGBColor] = None,
-    line_spacing_pt: Optional[float] = 25.1,
-    exact_spacing: bool = True,
-    align: WD_ALIGN_PARAGRAPH = WD_ALIGN_PARAGRAPH.LEFT,
-    bold: bool = False,
-) -> None:
-    _set_cell_width(cell, width_cm)
-    _cell_margins_zero(cell)
-    p = cell.paragraphs[0]
-    p.alignment = align
-    p.paragraph_format.space_before = Pt(0)
-    p.paragraph_format.space_after = Pt(0)
-    if line_spacing_pt is not None:
-        p.paragraph_format.line_spacing_rule = (
-            WD_LINE_SPACING.EXACTLY if exact_spacing else WD_LINE_SPACING.AT_LEAST
-        )
-        p.paragraph_format.line_spacing = Pt(line_spacing_pt)
-    run = p.add_run(texto)
-    run.font.name = font_name
-    run.font.size = Pt(font_size)
-    run.bold = bold
-    if hidden:
-        run.font.hidden = True
-        run.font.color.rgb = color or COLOR_OCULTO_CERT
-    else:
-        run.font.color.rgb = color or COLOR_NEGRO
-
-
-def _crear_fila_custom(
-    doc: Document,
-    tabla_prev,
-    specs: List[Tuple[str, float, float, bool, Optional[RGBColor], Optional[float], bool, WD_ALIGN_PARAGRAPH]],
-    height_cm: Optional[float] = None,
-    height_rule: WD_ROW_HEIGHT_RULE = WD_ROW_HEIGHT_RULE.AT_LEAST,
-):
-    """Agrega una tabla de 1 fila con anchos exactos para evitar limitaciones de grid de Word.
-
-    Al usar filas independientes con tablas sin borde pegadas (o tabla con grid exacto),
-    cada fila conserva su ancho exacto al milímetro tal como el .doc original.
-    """
-    t = doc.add_table(rows=1, cols=len(specs))
-    t.alignment = WD_TABLE_ALIGNMENT.LEFT
-    t.autofit = False
-    _sin_bordes_tabla(t)
-    row = t.rows[0]
-    if height_cm is not None:
-        row.height = Cm(height_cm)
-        row.height_rule = height_rule
-
-    for idx, (txt, w_cm, f_sz, hid, col, ls_pt, exact_ls, align) in enumerate(specs):
-        _escribir_celda(
-            row.cells[idx],
-            txt,
-            width_cm=w_cm,
-            font_size=f_sz,
-            hidden=hid,
-            color=col,
-            line_spacing_pt=ls_pt,
-            exact_spacing=exact_ls,
-            align=align,
-        )
-    return t
+def _cm_to_dxa(cm: float) -> int:
+    return int(round(cm * 566.929133858))
 
 
 def _configurar_pagina(
@@ -159,33 +52,199 @@ def _configurar_pagina(
     sec.footer_distance = Cm(1.27)
 
 
-def _eliminar_parrafos_intermedios_entre_tablas(doc: Document) -> None:
-    """Asegura que no queden párrafos vacíos agregando espacio extra entre filas de formulario."""
-    body = doc._body._body
-    children = list(body)
-    for i, el in enumerate(children):
-        if el.tag.endswith("}p") and (el.text or "") == "":
-            # Solo borrar párrafos vacíos que estén entre tablas consecutivas
-            prev_is_tbl = i > 0 and children[i - 1].tag.endswith("}tbl")
-            next_is_tbl = i + 1 < len(children) and children[i + 1].tag.endswith("}tbl")
-            if prev_is_tbl and next_is_tbl:
-                body.remove(el)
+def _crear_tabla_formulario_fijo(
+    doc: Document,
+    ancho_total_cm: float,
+    filas: List[
+        Tuple[
+            Optional[float],
+            WD_ROW_HEIGHT_RULE,
+            List[Tuple[str, float, float, bool, Optional[RGBColor], Optional[float], bool, WD_ALIGN_PARAGRAPH]],
+        ]
+    ],
+) -> None:
+    """Construye una ÚNICA tabla Word con ancho fijo exacto (`tblLayout=fixed`) usando
+    celdas independientes por fila mediante `<w:tcW>` y `<w:gridSpan>` exactos.
+
+    A diferencia de concatenar varias tablas (que Word fusiona sumando columnas y desborda
+    el margen derecho), una tabla única con una grilla fina común (todos los cortes de
+    columna ordenados) garantiza que el ancho total sea SIEMPRE exactamente `ancho_total_cm`.
+    """
+    # 1. Recolectar todas las posiciones X de borde de columna (normalizadas a ancho_total_cm)
+    cortes = {0.0, round(ancho_total_cm, 3)}
+    filas_norm = []
+    for h_cm, h_rule, specs in filas:
+        suma_w = sum(s[1] for s in specs)
+        factor = ancho_total_cm / suma_w if suma_w > 0 else 1.0
+        x = 0.0
+        specs_norm = []
+        for idx, s in enumerate(specs):
+            w_adj = round(s[1] * factor, 3) if idx < len(specs) - 1 else round(ancho_total_cm - x, 3)
+            x_ini = round(x, 3)
+            x_fin = round(x + w_adj, 3)
+            cortes.add(x_ini)
+            cortes.add(x_fin)
+            specs_norm.append((s, x_ini, x_fin))
+            x = x_fin
+        filas_norm.append((h_cm, h_rule, specs_norm))
+
+    xs = sorted(cortes)
+    # Limpiar micro-intervalos < 0.02 cm por redondeo
+    xs_limpios = [xs[0]]
+    for val in xs[1:]:
+        if val - xs_limpios[-1] >= 0.02:
+            xs_limpios.append(val)
+    if xs_limpios[-1] != round(ancho_total_cm, 3):
+        xs_limpios[-1] = round(ancho_total_cm, 3)
+
+    num_grid_cols = len(xs_limpios) - 1
+    grid_widths_dxa = [_cm_to_dxa(xs_limpios[i + 1] - xs_limpios[i]) for i in range(num_grid_cols)]
+    total_dxa = sum(grid_widths_dxa)
+
+    # 2. Construir el XML <w:tbl> limpio directamente para control milimétrico total
+    tbl = OxmlElement("w:tbl")
+    tblPr = parse_xml(
+        f'<w:tblPr {nsdecls("w")}>'
+        f'<w:tblW w:w="{total_dxa}" w:type="dxa"/>'
+        '<w:jc w:val="left"/>'
+        '<w:tblLayout w:type="fixed"/>'
+        '<w:tblBorders>'
+        '<w:top w:val="none" w:sz="0" w:space="0" w:color="auto"/>'
+        '<w:left w:val="none" w:sz="0" w:space="0" w:color="auto"/>'
+        '<w:bottom w:val="none" w:sz="0" w:space="0" w:color="auto"/>'
+        '<w:right w:val="none" w:sz="0" w:space="0" w:color="auto"/>'
+        '<w:insideH w:val="none" w:sz="0" w:space="0" w:color="auto"/>'
+        '<w:insideV w:val="none" w:sz="0" w:space="0" w:color="auto"/>'
+        '</w:tblBorders>'
+        '<w:tblCellMar>'
+        '<w:top w:w="0" w:type="dxa"/>'
+        '<w:left w:w="25" w:type="dxa"/>'
+        '<w:bottom w:w="0" w:type="dxa"/>'
+        '<w:right w:w="25" w:type="dxa"/>'
+        '</w:tblCellMar>'
+        "</w:tblPr>"
+    )
+    tbl.append(tblPr)
+
+    tblGrid = OxmlElement("w:tblGrid")
+    for w_dxa in grid_widths_dxa:
+        gc = OxmlElement("w:gridCol")
+        gc.set(qn("w:w"), str(w_dxa))
+        tblGrid.append(gc)
+    tbl.append(tblGrid)
+
+    def _indice_mas_cercano(x_val: float) -> int:
+        return min(range(len(xs_limpios)), key=lambda i: abs(xs_limpios[i] - x_val))
+
+    align_map = {
+        WD_ALIGN_PARAGRAPH.LEFT: "left",
+        WD_ALIGN_PARAGRAPH.CENTER: "center",
+        WD_ALIGN_PARAGRAPH.RIGHT: "right",
+        WD_ALIGN_PARAGRAPH.JUSTIFY: "both",
+    }
+
+    for h_cm, h_rule, specs_norm in filas_norm:
+        tr = OxmlElement("w:tr")
+        if h_cm is not None:
+            trPr = OxmlElement("w:trPr")
+            trH = OxmlElement("w:trHeight")
+            trH.set(qn("w:val"), str(_cm_to_dxa(h_cm)))
+            trH.set(qn("w:hRule"), "exact" if h_rule == WD_ROW_HEIGHT_RULE.EXACTLY else "atLeast")
+            trPr.append(trH)
+            tr.append(trPr)
+
+        for spec, x_ini, x_fin in specs_norm:
+            txt, _w, f_sz, hid, col, ls_pt, exact_ls, align = spec
+            i_ini = _indice_mas_cercano(x_ini)
+            i_fin = _indice_mas_cercano(x_fin)
+            span = max(1, i_fin - i_ini)
+            cell_dxa = sum(grid_widths_dxa[i_ini : i_ini + span])
+
+            tc = OxmlElement("w:tc")
+            tcPr = OxmlElement("w:tcPr")
+            tcW = OxmlElement("w:tcW")
+            tcW.set(qn("w:w"), str(cell_dxa))
+            tcW.set(qn("w:type"), "dxa")
+            tcPr.append(tcW)
+            if span > 1:
+                gs = OxmlElement("w:gridSpan")
+                gs.set(qn("w:val"), str(span))
+                tcPr.append(gs)
+            tc.append(tcPr)
+
+            # Párrafo dentro de la celda
+            p = OxmlElement("w:p")
+            pPr = OxmlElement("w:pPr")
+            jc = OxmlElement("w:jc")
+            jc.set(qn("w:val"), align_map.get(align, "left"))
+            pPr.append(jc)
+            spacing = OxmlElement("w:spacing")
+            spacing.set(qn("w:before"), "0")
+            spacing.set(qn("w:after"), "0")
+            if ls_pt is not None:
+                spacing.set(qn("w:line"), str(int(round(ls_pt * 20))))
+                spacing.set(qn("w:lineRule"), "exact" if exact_ls else "atLeast")
+            pPr.append(spacing)
+            p.append(pPr)
+
+            r = OxmlElement("w:r")
+            rPr = OxmlElement("w:rPr")
+            rFonts = OxmlElement("w:rFonts")
+            rFonts.set(qn("w:ascii"), "Times New Roman")
+            rFonts.set(qn("w:hAnsi"), "Times New Roman")
+            rFonts.set(qn("w:cs"), "Times New Roman")
+            rPr.append(rFonts)
+            sz_half = str(int(round(f_sz * 2)))
+            sz = OxmlElement("w:sz")
+            sz.set(qn("w:val"), sz_half)
+            szCs = OxmlElement("w:szCs")
+            szCs.set(qn("w:val"), sz_half)
+            rPr.append(sz)
+            rPr.append(szCs)
+
+            rgb = col or (COLOR_OCULTO_CERT if hid else COLOR_NEGRO)
+            color_el = OxmlElement("w:color")
+            color_el.set(qn("w:val"), f"{rgb[0]:02X}{rgb[1]:02X}{rgb[2]:02X}")
+            rPr.append(color_el)
+            if hid:
+                rPr.append(OxmlElement("w:vanish"))
+            r.append(rPr)
+
+            t_el = OxmlElement("w:t")
+            t_el.set("{http://www.w3.org/XML/1998/namespace}space", "preserve")
+            t_el.text = txt
+            r.append(t_el)
+            p.append(r)
+            tc.append(p)
+            tr.append(tc)
+
+        tbl.append(tr)
+
+    sectPr = doc._body._body.find(qn("w:sectPr"))
+    if sectPr is not None:
+        sectPr.addprevious(tbl)
+    else:
+        doc._body._body.append(tbl)
+
+
+def _set_cell_width(cell, width_cm: float) -> None:
+    cell.width = Cm(width_cm)
+    tcPr = cell._tc.get_or_add_tcPr()
+    tcW = tcPr.find(qn("w:tcW"))
+    if tcW is None:
+        tcW = OxmlElement("w:tcW")
+        tcPr.append(tcW)
+    tcW.set(qn("w:w"), str(_cm_to_dxa(width_cm)))
+    tcW.set(qn("w:type"), "dxa")
 
 
 # =============================================================================
-# 1 y 2. CERTIFICACIÓN DE FIRMA (Completa y Solo Cuerpo para 2 pasadas)
+# 1 y 2. CERTIFICACIÓN DE FIRMA (A4: 21 - 4.4 - 1.8 = 14.80 cm exactos)
 # =============================================================================
 
 def construir_certificacion(solo_cuerpo: bool = False) -> Path:
-    """Construye la plantilla A4 calibrada de Certificación de Firma.
-
-    Si `solo_cuerpo=True`, oculta automáticamente cabecera y pie para el modo 2 pasadas
-    (evita tener que pintar de blanco manualmente en Word).
-    """
     doc = Document()
     _configurar_pagina(doc, w_cm=21.0, h_cm=29.7, t_cm=3.7, b_cm=0.75, l_cm=4.4, r_cm=1.8)
-
-    # Quitar el primer párrafo vacío si está al inicio
     if doc.paragraphs:
         p0 = doc.paragraphs[0]
         p0._element.getparent().remove(p0._element)
@@ -193,107 +252,99 @@ def construir_certificacion(solo_cuerpo: bool = False) -> Path:
     hid_cab = True if solo_cuerpo else False
     col_cab = COLOR_OCULTO_CERT if solo_cuerpo else COLOR_NEGRO
 
-    # Fila 1: Acta y Folio
-    _crear_fila_custom(doc, None, [
-        ("//RRESPONDE: al Acta Nº", 5.08, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
-        ("{{ acta_numero }}", 3.97, 11.0, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.CENTER),
-        ("Folio Nº", 1.49, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
-        ("{{ folio_letras }}", 4.46, 10.5, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
-    ], height_cm=0.88, height_rule=WD_ROW_HEIGHT_RULE.EXACTLY)
+    filas = [
+        # Fila 1: Acta y Folio
+        (0.88, WD_ROW_HEIGHT_RULE.EXACTLY, [
+            ("//RRESPONDE: al Acta Nº", 5.00, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("{{ acta_numero }}", 3.85, 11.0, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.CENTER),
+            ("Folio Nº", 1.50, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("{{ folio_letras }}", 4.45, 10.5, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
+        ]),
+        # Fila 2: Libro y Ciudad línea 1
+        (0.92, WD_ROW_HEIGHT_RULE.EXACTLY, [
+            ("del Libro", 2.10, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("{{ libro }}", 2.40, 11.0, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.CENTER),
+            ("Autorizada en", 2.45, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("{{ ciudad_linea1 }}", 7.85, 11.0, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
+        ]),
+        # Fila 3: Ciudad línea 2 y Fecha
+        (0.88, WD_ROW_HEIGHT_RULE.EXACTLY, [
+            ("{{ ciudad_linea2 }}", 6.95, 11.0, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
+            (", el", 0.75, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("{{ fecha_larga }}", 7.10, 11.0, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
+        ]),
+        # Fila 4: Escribana
+        (0.92, WD_ROW_HEIGHT_RULE.EXACTLY, [
+            ("por ante mí", 2.55, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("{{ escribana_nombre }}", 7.85, 11.0, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("Escribano/a autorizante", 4.40, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
+        ]),
+        # Fila 5: Carácter y Sede línea 1
+        (0.92, WD_ROW_HEIGHT_RULE.EXACTLY, [
+            ("{{ escribana_caracter }}", 7.95, 11.0, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("con sede notarial en", 3.65, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("{{ sede_linea1 }}", 3.20, 11.0, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
+        ]),
+        # Fila 6: Sede línea 2 (Santa Lucía.-)
+        (0.88, WD_ROW_HEIGHT_RULE.EXACTLY, [
+            ("{{ sede_linea2 }}", 6.50, 11.0, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("de la Provincia de Corrientes, en la que requirieron", 8.30, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
+        ]),
+        # Fila 7: Rótulo comparecientes
+        (0.83, WD_ROW_HEIGHT_RULE.EXACTLY, [
+            ("La certificación la/s siguiente/s persona/s de mi conocimiento personal, doy fe.-", 14.80, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
+        ]),
+        # Fila 8: CUERPO DE COMPARECIENTES (SIEMPRE VISIBLE)
+        (14.30, WD_ROW_HEIGHT_RULE.AT_LEAST, [
+            ("{{ texto_comparecientes }}", 14.80, 10.5, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.JUSTIFY),
+        ]),
+        # Fila 9: Objeto línea 1
+        (0.85, WD_ROW_HEIGHT_RULE.AT_LEAST, [
+            ("Habiendo puesto en mi presencia la/s firma/s en", 7.95, 10.0, True, COLOR_OCULTO_CERT, 24.0, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("{{ objeto_linea1 }}", 6.85, 11.0, False, COLOR_NEGRO, 24.0, True, WD_ALIGN_PARAGRAPH.LEFT),
+        ]),
+        # Fila 10: Objeto línea 2
+        (4.20, WD_ROW_HEIGHT_RULE.AT_LEAST, [
+            ("{{ objeto_linea2 }}", 14.80, 11.0, False, COLOR_NEGRO, 25.1, True, WD_ALIGN_PARAGRAPH.JUSTIFY),
+        ]),
+        # Fila 11: Cargas fiscales línea 1
+        (0.88, WD_ROW_HEIGHT_RULE.AT_LEAST, [
+            ("Cargas fiscales", 3.30, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("{{ cargas_linea1 }}", 11.50, 11.0, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
+        ]),
+        # Fila 12: Cargas fiscales línea 2
+        (5.90, WD_ROW_HEIGHT_RULE.AT_LEAST, [
+            ("{{ cargas_linea2 }}", 14.80, 11.0, hid_cab, col_cab, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
+        ]),
+        # Fila 13: Datos en blanco
+        (0.88, WD_ROW_HEIGHT_RULE.EXACTLY, [
+            ("El documento", 2.55, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("{{ contiene_blancos_si_no }}", 2.20, 11.0, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.CENTER),
+            ("Contiene", 1.95, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("{{ contiene_blancos_alcance }}", 5.15, 11.0, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.CENTER),
+            ("datos en blanco", 2.95, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
+        ]),
+        # Fila 14: Observaciones rótulo
+        (0.95, WD_ROW_HEIGHT_RULE.EXACTLY, [
+            ("Observaciones: (para el caso hacer constar lo exigido por el Art. 46 Inc. 9 puntos a)", 14.80, 10.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
+        ]),
+        # Fila 15: Observaciones línea 1
+        (0.88, WD_ROW_HEIGHT_RULE.AT_LEAST, [
+            ("c) y f) de la Resolución Nº 82/2009)", 6.00, 10.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("{{ obs_linea1 }}", 8.80, 11.0, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
+        ]),
+        # Fila 16: Observaciones línea 2
+        (2.20, WD_ROW_HEIGHT_RULE.AT_LEAST, [
+            ("{{ obs_linea2 }}", 14.80, 11.0, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.JUSTIFY),
+        ]),
+    ]
 
-    # Fila 2: Libro y Ciudad línea 1
-    _crear_fila_custom(doc, None, [
-        ("del Libro", 2.10, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
-        ("{{ libro }}", 2.48, 11.0, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.CENTER),
-        ("Autorizada en", 2.48, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
-        ("{{ ciudad_linea1 }}", 7.94, 11.0, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
-    ], height_cm=0.92, height_rule=WD_ROW_HEIGHT_RULE.EXACTLY)
-
-    # Fila 3: Ciudad línea 2 y Fecha
-    _crear_fila_custom(doc, None, [
-        ("{{ ciudad_linea2 }}", 7.07, 11.0, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
-        (", el", 0.75, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
-        ("{{ fecha_larga }}", 7.18, 11.0, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
-    ], height_cm=0.88, height_rule=WD_ROW_HEIGHT_RULE.EXACTLY)
-
-    # Fila 4: Escribana
-    _crear_fila_custom(doc, None, [
-        ("por ante mí", 2.60, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
-        ("{{ escribana_nombre }}", 7.94, 11.0, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
-        ("Escribano/a autorizante", 4.46, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
-    ], height_cm=0.92, height_rule=WD_ROW_HEIGHT_RULE.EXACTLY)
-
-    # Fila 5: Carácter y Sede línea 1
-    _crear_fila_custom(doc, None, [
-        ("{{ escribana_caracter }}", 8.06, 11.0, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
-        ("con sede notarial en", 3.72, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
-        ("{{ sede_linea1 }}", 3.22, 11.0, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
-    ], height_cm=0.92, height_rule=WD_ROW_HEIGHT_RULE.EXACTLY)
-
-    # Fila 6: Sede línea 2 (ya corregido: 'Santa Lucía.-')
-    _crear_fila_custom(doc, None, [
-        ("{{ sede_linea2 }}", 6.57, 11.0, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
-        ("de la Provincia de Corrientes, en la que requirieron", 8.43, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
-    ], height_cm=0.88, height_rule=WD_ROW_HEIGHT_RULE.EXACTLY)
-
-    # Fila 7: Rótulo comparecientes
-    _crear_fila_custom(doc, None, [
-        ("La certificación la/s siguiente/s persona/s de mi conocimiento personal, doy fe.-", 15.00, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
-    ], height_cm=0.83, height_rule=WD_ROW_HEIGHT_RULE.EXACTLY)
-
-    # Fila 8: CUERPO DE COMPARECIENTES (SIEMPRE VISIBLE)
-    _crear_fila_custom(doc, None, [
-        ("{{ texto_comparecientes }}", 15.00, 10.5, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.JUSTIFY),
-    ], height_cm=14.30, height_rule=WD_ROW_HEIGHT_RULE.AT_LEAST)
-
-    # Fila 9: Objeto línea 1 (SIEMPRE VISIBLE el dato)
-    _crear_fila_custom(doc, None, [
-        ("Habiendo puesto en mi presencia la/s firma/s en", 8.06, 10.0, True, COLOR_OCULTO_CERT, 24.0, True, WD_ALIGN_PARAGRAPH.LEFT),
-        ("{{ objeto_linea1 }}", 6.94, 11.0, False, COLOR_NEGRO, 24.0, True, WD_ALIGN_PARAGRAPH.LEFT),
-    ], height_cm=0.85, height_rule=WD_ROW_HEIGHT_RULE.AT_LEAST)
-
-    # Fila 10-11: Objeto línea 2 (SIEMPRE VISIBLE)
-    _crear_fila_custom(doc, None, [
-        ("{{ objeto_linea2 }}", 15.00, 11.0, False, COLOR_NEGRO, 25.1, True, WD_ALIGN_PARAGRAPH.JUSTIFY),
-    ], height_cm=4.20, height_rule=WD_ROW_HEIGHT_RULE.AT_LEAST)
-
-    # --- SEGUNDA CARA / PIE (Oculto si solo_cuerpo=True) ---
-    _crear_fila_custom(doc, None, [
-        ("Cargas fiscales", 3.35, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
-        ("{{ cargas_linea1 }}", 11.65, 11.0, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
-    ], height_cm=0.88, height_rule=WD_ROW_HEIGHT_RULE.AT_LEAST)
-
-    _crear_fila_custom(doc, None, [
-        ("{{ cargas_linea2 }}", 15.00, 11.0, hid_cab, col_cab, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
-    ], height_cm=5.90, height_rule=WD_ROW_HEIGHT_RULE.AT_LEAST)
-
-    _crear_fila_custom(doc, None, [
-        ("El documento", 2.60, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
-        ("{{ contiene_blancos_si_no }}", 2.23, 11.0, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.CENTER),
-        ("Contiene", 1.98, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
-        ("{{ contiene_blancos_alcance }}", 5.21, 11.0, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.CENTER),
-        ("datos en blanco", 2.98, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
-    ], height_cm=0.88, height_rule=WD_ROW_HEIGHT_RULE.EXACTLY)
-
-    _crear_fila_custom(doc, None, [
-        ("Observaciones: (para el caso hacer constar lo exigido por el Art. 46 Inc. 9 puntos a)", 15.00, 10.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
-    ], height_cm=0.95, height_rule=WD_ROW_HEIGHT_RULE.EXACTLY)
-
-    _crear_fila_custom(doc, None, [
-        ("c) y f) de la Resolución Nº 82/2009)", 6.07, 10.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
-        ("{{ obs_linea1 }}", 8.93, 11.0, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
-    ], height_cm=0.88, height_rule=WD_ROW_HEIGHT_RULE.AT_LEAST)
-
-    _crear_fila_custom(doc, None, [
-        ("{{ obs_linea2 }}", 15.00, 11.0, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.JUSTIFY),
-    ], height_cm=2.20, height_rule=WD_ROW_HEIGHT_RULE.AT_LEAST)
-
-    _eliminar_parrafos_intermedios_entre_tablas(doc)
+    _crear_tabla_formulario_fijo(doc, ancho_total_cm=14.80, filas=filas)
 
     # Fecha al pie
     p_pie = doc.add_paragraph()
     p_pie.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-    p_pie.paragraph_format.space_before = Pt(36)
+    p_pie.paragraph_format.space_before = Pt(32)
     p_pie.paragraph_format.space_after = Pt(0)
     r_pie = p_pie.add_run("{{ lugar_y_fecha_pie }}")
     r_pie.font.name = "Times New Roman"
@@ -309,148 +360,129 @@ def construir_certificacion(solo_cuerpo: bool = False) -> Path:
 
 
 # =============================================================================
-# 3 y 4. LIBRO DE REQUERIMIENTOS (1 pasada completa y 2 pasadas cabecera+pie)
+# 3 y 4. LIBRO DE REQUERIMIENTOS (21.59 - 5.2 - 1.8 = 14.59 cm exactos)
 # =============================================================================
 
 def construir_libro(incluir_cuerpo: bool = True) -> Path:
-    """Construye la plantilla calibrada del Libro de Requerimientos.
-
-    Mantiene el tamaño y márgenes de la plantilla original con la que imprime sobre
-    hoja A4 (`21.59 x 35.56 cm`, T:3.25 B:2.8 L:5.2 R:1.8, interlineado exacto 28.6pt).
-    - `incluir_cuerpo=True` -> MODO 1 PASADA (todo en una sola impresión).
-    - `incluir_cuerpo=False` -> MODO 2 PASADAS (cabecera y 2da hoja únicamente).
-    """
     doc = Document()
     _configurar_pagina(doc, w_cm=21.59, h_cm=35.56, t_cm=3.25, b_cm=2.8, l_cm=5.2, r_cm=1.8)
     if doc.paragraphs:
         p0 = doc.paragraphs[0]
         p0._element.getparent().remove(p0._element)
 
-    # Fila 1: Acta, Libro, Ciudad
-    _crear_fila_custom(doc, None, [
-        ("ACTA Nº", 2.50, 11.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
-        ("{{ acta_numero }}", 2.50, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.CENTER),
-        ("del Libro", 1.75, 11.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
-        ("{{ libro }}", 2.75, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.CENTER),
-        ("En la ciudad de", 3.00, 11.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
-        ("{{ ciudad_corta }}", 2.38, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
-    ], height_cm=1.01, height_rule=WD_ROW_HEIGHT_RULE.EXACTLY)
-
-    # Fila 2: Departamento y Provincia
-    _crear_fila_custom(doc, None, [
-        ("{{ departamento_texto }}", 5.75, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
-        ("Provincia de Corrientes, República Argentina, a los", 9.13, 11.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
-    ], height_cm=1.01, height_rule=WD_ROW_HEIGHT_RULE.EXACTLY)
-
-    # Fila 3: Fecha en letras
-    _crear_fila_custom(doc, None, [
-        ("{{ dia_letras }}", 5.50, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.CENTER),
-        ("días del mes de", 3.25, 11.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
-        ("{{ mes_letras }}", 3.75, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.CENTER),
-        ("de", 0.75, 11.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
-        ("{{ anio }}", 1.63, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.CENTER),
-    ], height_cm=1.01, height_rule=WD_ROW_HEIGHT_RULE.EXACTLY)
-
-    # Fila 4: Ante mí escribana línea 1
-    _crear_fila_custom(doc, None, [
-        ("Ante mí notario/a autorizante", 6.00, 11.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
-        ("{{ escribana_libro_l1 }}", 8.88, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
-    ], height_cm=1.01, height_rule=WD_ROW_HEIGHT_RULE.EXACTLY)
-
-    # Fila 5: Registro y rótulo sede
-    _crear_fila_custom(doc, None, [
-        ("{{ escribana_libro_l2 }}", 10.50, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
-        ("Con sede notarial en calle", 4.38, 11.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
-    ], height_cm=1.01, height_rule=WD_ROW_HEIGHT_RULE.EXACTLY)
-
-    # Fila 6: Sede libro
-    _crear_fila_custom(doc, None, [
-        ("{{ sede_libro }}", 14.88, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
-    ], height_cm=1.01, height_rule=WD_ROW_HEIGHT_RULE.EXACTLY)
-
-    # Fila 7: Comparece/n
-    _crear_fila_custom(doc, None, [
-        ("Comparece/n: la/s persona/s, que se identifica/n en la forma que expresa/n a continuación", 14.88, 10.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
-    ], height_cm=1.01, height_rule=WD_ROW_HEIGHT_RULE.EXACTLY)
-
-    # Fila 8: CUERPO COMPARECIENTES (Lleno en 1 pasada, vacío en 2 pasadas)
     cuerpo_comp = "{{ texto_comparecientes }}" if incluir_cuerpo else ""
-    _crear_fila_custom(doc, None, [
-        (cuerpo_comp, 14.88, 10.5, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.JUSTIFY),
-    ], height_cm=14.08, height_rule=WD_ROW_HEIGHT_RULE.AT_LEAST)
-
-    # Fila 9-10: Solicitan certifique sus firmas que coloca/n en
     obj_l1 = "{{ objeto_linea1 }}" if incluir_cuerpo else ""
     obj_l2 = "{{ objeto_linea2 }}" if incluir_cuerpo else ""
-    _crear_fila_custom(doc, None, [
-        ("Solicitan certifique sus firmas que coloca/n en", 8.00, 10.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
-        (obj_l1, 6.88, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
-    ], height_cm=1.01, height_rule=WD_ROW_HEIGHT_RULE.AT_LEAST)
 
-    _crear_fila_custom(doc, None, [
-        (obj_l2, 14.88, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.JUSTIFY),
-    ], height_cm=4.63, height_rule=WD_ROW_HEIGHT_RULE.AT_LEAST)
+    filas = [
+        # Fila 1: Acta, Libro, Ciudad
+        (1.01, WD_ROW_HEIGHT_RULE.EXACTLY, [
+            ("ACTA Nº", 2.45, 11.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("{{ acta_numero }}", 2.45, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.CENTER),
+            ("del Libro", 1.70, 11.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("{{ libro }}", 2.70, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.CENTER),
+            ("En la ciudad de", 2.95, 11.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("{{ ciudad_corta }}", 2.34, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
+        ]),
+        # Fila 2: Departamento y Provincia
+        (1.01, WD_ROW_HEIGHT_RULE.EXACTLY, [
+            ("{{ departamento_texto }}", 5.65, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("Provincia de Corrientes, República Argentina, a los", 8.94, 11.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
+        ]),
+        # Fila 3: Fecha en letras
+        (1.01, WD_ROW_HEIGHT_RULE.EXACTLY, [
+            ("{{ dia_letras }}", 5.35, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.CENTER),
+            ("días del mes de", 3.20, 11.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("{{ mes_letras }}", 3.70, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.CENTER),
+            ("de", 0.74, 11.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("{{ anio }}", 1.60, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.CENTER),
+        ]),
+        # Fila 4: Escribana l1
+        (1.01, WD_ROW_HEIGHT_RULE.EXACTLY, [
+            ("Ante mí notario/a autorizante", 5.85, 11.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("{{ escribana_libro_l1 }}", 8.74, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
+        ]),
+        # Fila 5: Escribana l2 y sede
+        (1.01, WD_ROW_HEIGHT_RULE.EXACTLY, [
+            ("{{ escribana_libro_l2 }}", 10.30, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("Con sede notarial en calle", 4.29, 11.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
+        ]),
+        # Fila 6: Sede
+        (1.01, WD_ROW_HEIGHT_RULE.EXACTLY, [
+            ("{{ sede_libro }}", 14.59, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
+        ]),
+        # Fila 7: Rótulo comparecientes
+        (1.01, WD_ROW_HEIGHT_RULE.EXACTLY, [
+            ("Comparece/n: la/s persona/s, que se identifica/n en la forma que expresa/n a continuación", 14.59, 10.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
+        ]),
+        # Fila 8: Cuerpo comparecientes
+        (14.08, WD_ROW_HEIGHT_RULE.AT_LEAST, [
+            (cuerpo_comp, 14.59, 10.5, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.JUSTIFY),
+        ]),
+        # Fila 9: Solicitan certifique sus firmas l1
+        (1.01, WD_ROW_HEIGHT_RULE.AT_LEAST, [
+            ("Solicitan certifique sus firmas que coloca/n en", 7.85, 10.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
+            (obj_l1, 6.74, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
+        ]),
+        # Fila 10: Objeto l2
+        (4.63, WD_ROW_HEIGHT_RULE.AT_LEAST, [
+            (obj_l2, 14.59, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.JUSTIFY),
+        ]),
+        # --- SEGUNDA PÁGINA ---
+        # Fila 11: Ejemplares y datos en blanco
+        (1.01, WD_ROW_HEIGHT_RULE.EXACTLY, [
+            ("", 4.50, 9.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("{{ ejemplares }}", 1.00, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.CENTER),
+            ("ejemplares", 1.75, 8.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("{{ contiene_blancos_si_no }}", 1.00, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.CENTER),
+            ("Contiene", 1.50, 8.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("{{ contiene_blancos_alcance }}", 2.65, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.CENTER),
+            ("Datos en blanco.", 2.19, 8.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
+        ]),
+        # Fila 12: Idioma
+        (1.01, WD_ROW_HEIGHT_RULE.EXACTLY, [
+            ("Estando redactado en idioma", 5.00, 9.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("nacional,                       no", 5.40, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("Se exige la traducción previa.", 4.19, 8.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
+        ]),
+        # Fila 13: Espacio
+        (1.01, WD_ROW_HEIGHT_RULE.EXACTLY, [
+            ("", 14.59, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
+        ]),
+        # Fila 14: Importes fiscales l1
+        (1.01, WD_ROW_HEIGHT_RULE.AT_LEAST, [
+            ("Los importes fiscales que gravan al/los documento/s relacionado/s", 10.15, 9.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("{{ cargas_libro_l1 }}", 4.44, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
+        ]),
+        # Fila 15: Importes fiscales l2
+        (2.12, WD_ROW_HEIGHT_RULE.AT_LEAST, [
+            ("{{ cargas_libro_l2 }}", 14.59, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
+        ]),
+        # Fila 16: Previa lectura
+        (0.95, WD_ROW_HEIGHT_RULE.EXACTLY, [
+            ("Previa lectura y ratificación firma/n por ante mí que doy fe", 14.59, 9.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
+        ]),
+        # Fila 17: Espacio para firmas
+        (5.20, WD_ROW_HEIGHT_RULE.EXACTLY, [
+            ("", 14.59, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
+        ]),
+        # Fila 18: Folio actuación
+        (1.05, WD_ROW_HEIGHT_RULE.EXACTLY, [
+            ("Firma/s certificada/s en folio/s de Actuación Nº", 7.75, 8.5, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("{{ folio_actuacion }}", 6.84, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
+        ]),
+        # Fila 19: Observaciones rótulo
+        (0.95, WD_ROW_HEIGHT_RULE.EXACTLY, [
+            ("Observaciones:", 3.10, 10.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("", 11.49, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
+        ]),
+        # Fila 20: Observaciones texto
+        (6.00, WD_ROW_HEIGHT_RULE.AT_LEAST, [
+            ("{{ observaciones_libro }}", 14.59, 10.5, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.JUSTIFY),
+        ]),
+    ]
 
-    # --- SEGUNDA PÁGINA DEL LIBRO ---
-    # Fila 13: Ejemplares y datos en blanco
-    _crear_fila_custom(doc, None, [
-        ("", 4.62, 9.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
-        ("{{ ejemplares }}", 1.00, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.CENTER),
-        ("ejemplares", 1.75, 8.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
-        ("{{ contiene_blancos_si_no }}", 1.00, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.CENTER),
-        ("Contiene", 1.50, 8.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
-        ("{{ contiene_blancos_alcance }}", 2.75, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.CENTER),
-        ("Datos en blanco.", 2.26, 8.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
-    ], height_cm=1.01, height_rule=WD_ROW_HEIGHT_RULE.EXACTLY)
-
-    # Fila 14: Idioma
-    _crear_fila_custom(doc, None, [
-        ("Estando redactado en idioma", 5.12, 9.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
-        ("nacional,                       no", 5.50, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
-        ("Se exige la traducción previa.", 4.26, 8.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
-    ], height_cm=1.01, height_rule=WD_ROW_HEIGHT_RULE.EXACTLY)
-
-    # Fila 15: Espacio
-    _crear_fila_custom(doc, None, [
-        ("", 14.88, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
-    ], height_cm=1.01, height_rule=WD_ROW_HEIGHT_RULE.EXACTLY)
-
-    # Fila 16-17: Importes fiscales
-    _crear_fila_custom(doc, None, [
-        ("Los importes fiscales que gravan al/los documento/s relacionado/s", 10.38, 9.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
-        ("{{ cargas_libro_l1 }}", 4.50, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
-    ], height_cm=1.01, height_rule=WD_ROW_HEIGHT_RULE.AT_LEAST)
-
-    _crear_fila_custom(doc, None, [
-        ("{{ cargas_libro_l2 }}", 14.88, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
-    ], height_cm=2.12, height_rule=WD_ROW_HEIGHT_RULE.AT_LEAST)
-
-    # Fila 18-19: Espacio para firmas de los comparecientes
-    _crear_fila_custom(doc, None, [
-        ("Previa lectura y ratificación firma/n por ante mí que doy fe", 14.88, 9.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
-    ], height_cm=0.95, height_rule=WD_ROW_HEIGHT_RULE.EXACTLY)
-
-    _crear_fila_custom(doc, None, [
-        ("", 14.88, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
-    ], height_cm=5.20, height_rule=WD_ROW_HEIGHT_RULE.EXACTLY)
-
-    # Fila 20: Folio de Actuación
-    _crear_fila_custom(doc, None, [
-        ("Firma/s certificada/s en folio/s de Actuación Nº", 7.88, 8.5, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
-        ("{{ folio_actuacion }}", 7.00, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
-    ], height_cm=1.05, height_rule=WD_ROW_HEIGHT_RULE.EXACTLY)
-
-    # Fila 21-22: Observaciones
-    _crear_fila_custom(doc, None, [
-        ("Observaciones:", 3.12, 10.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
-        ("", 11.76, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
-    ], height_cm=0.95, height_rule=WD_ROW_HEIGHT_RULE.EXACTLY)
-
-    _crear_fila_custom(doc, None, [
-        ("{{ observaciones_libro }}", 14.88, 10.5, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.JUSTIFY),
-    ], height_cm=6.00, height_rule=WD_ROW_HEIGHT_RULE.AT_LEAST)
-
-    _eliminar_parrafos_intermedios_entre_tablas(doc)
+    _crear_tabla_formulario_fijo(doc, ancho_total_cm=14.59, filas=filas)
 
     nombre = "libro_completo.docx" if incluir_cuerpo else "libro_cabecera_pie.docx"
     out = TEMPLATES_DIR / nombre
@@ -465,6 +497,9 @@ def construir_libro(incluir_cuerpo: bool = True) -> Path:
 def construir_fotocopia() -> Path:
     doc = Document()
     _configurar_pagina(doc, w_cm=22.5, h_cm=17.5, t_cm=2.3, b_cm=2.0, l_cm=5.3, r_cm=2.1)
+    if doc.paragraphs:
+        p0 = doc.paragraphs[0]
+        p0._element.getparent().remove(p0._element)
 
     def add_line(texto: str):
         p = doc.add_paragraph()
@@ -476,10 +511,6 @@ def construir_fotocopia() -> Path:
         r.font.name = "Arial"
         r.font.size = Pt(11)
         return p
-
-    if doc.paragraphs:
-        p0 = doc.paragraphs[0]
-        p0._element.getparent().remove(p0._element)
 
     add_line("{{ cantidad_letras }}")
     add_line("")
@@ -698,7 +729,7 @@ def construir_locacion(es_comercial: bool = False) -> Path:
 
 
 # =============================================================================
-# 11. AUTORIZACIÓN PARENTAL PARA MENOR (Policía / Gendarmería / Estudios)
+# 11. AUTORIZACIÓN PARENTAL PARA MENOR
 # =============================================================================
 
 def construir_autorizacion_menor() -> Path:
@@ -727,7 +758,7 @@ def construir_autorizacion_menor() -> Path:
 
 
 # =============================================================================
-# 12. ÍNDICE DEL LIBRO DE CERTIFICACIONES DE FIRMA (Automático)
+# 12. ÍNDICE DEL LIBRO DE CERTIFICACIONES DE FIRMA
 # =============================================================================
 
 def construir_indice_libro() -> Path:
@@ -793,7 +824,7 @@ def construir_indice_libro() -> Path:
 
 
 def construir_todas() -> List[Path]:
-    generadas = [
+    return [
         construir_certificacion(solo_cuerpo=False),
         construir_certificacion(solo_cuerpo=True),
         construir_libro(incluir_cuerpo=True),
@@ -807,10 +838,8 @@ def construir_todas() -> List[Path]:
         construir_autorizacion_menor(),
         construir_indice_libro(),
     ]
-    return generadas
 
 
 if __name__ == "__main__":
-    archivos = construir_todas()
-    for a in archivos:
+    for a in construir_todas():
         print(f"Plantilla generada: {a.name}")
