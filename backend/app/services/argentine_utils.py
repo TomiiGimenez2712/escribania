@@ -183,13 +183,17 @@ def fecha_en_letras_contrato(f: date) -> str:
 
 
 def formatear_monto_ar(monto: float) -> str:
-    """Formatea un número al estilo argentino con puntos de miles. Ej: 500000 -> '$500.000='."""
+    """Formatea un número al estilo argentino con puntos de miles y coma decimal. Ej: 380218.75 -> '$380.218,75='."""
     entero = int(round(monto))
     if abs(monto - entero) < 0.005:
         return f"${entero:,}=".replace(",", ".")
     entero_part = int(math.floor(monto))
     centavos = int(round((monto - entero_part) * 100))
-    return f"${entero_part:,},{centavos:02d}=".replace(",", ".")
+    if centavos == 100:
+        entero_part += 1
+        centavos = 0
+    entero_fmt = f"{entero_part:,}".replace(",", ".")
+    return f"${entero_fmt},{centavos:02d}="
 
 
 def monto_en_letras(monto: float) -> str:
@@ -244,6 +248,90 @@ def calcular_fecha_vencimiento(fecha_inicio: date, plazo_meses: int) -> date:
     dia = min(fecha_inicio.day, ultimo_dia_mes)
     fecha_aniversario = date(anio, mes, dia)
     return fecha_aniversario - timedelta(days=1)
+
+
+def formatear_porcentaje(pct: float) -> str:
+    """Ej: 15.0 -> '15%', 12.5 -> '12,5%'."""
+    if abs(pct - round(pct)) < 1e-6:
+        return f"{int(round(pct))}%"
+    return f"{pct:.2f}".rstrip("0").rstrip(".").replace(".", ",") + "%"
+
+
+def calcular_cronograma_alquiler(
+    canon_inicial: float,
+    plazo_meses: int,
+    fecha_inicio: date,
+    ajuste_cada_meses: int,
+    indice_ajuste: str,
+    porcentaje_fijo: Optional[float] = None,
+) -> Dict[str, object]:
+    """Calcula el total del contrato, la retención D.G.R. Corrientes (1%) y el detalle por tramos
+    cuando se pacta aumento por porcentaje fijo compuesto (tal como en los contratos reales de la escribanía).
+    """
+    canon = float(canon_inicial or 0.0)
+    meses = max(1, int(plazo_meses or 1))
+    cada = max(1, int(ajuste_cada_meses or 3))
+
+    if indice_ajuste == "PORCENTAJE_FIJO" and porcentaje_fijo and porcentaje_fijo > 0:
+        tramos = []
+        total = 0.0
+        monto_actual = canon
+        mes_cursor = 0
+        anio_previo: Optional[int] = None
+        factor = 1.0 + (float(porcentaje_fijo) / 100.0)
+
+        while mes_cursor < meses:
+            cant = min(cada, meses - mes_cursor)
+            nombres_meses = []
+            anios_tramo = []
+            for offset in range(cant):
+                idx_abs = (fecha_inicio.month - 1) + mes_cursor + offset
+                anio_m = fecha_inicio.year + (idx_abs // 12)
+                mes_m = (idx_abs % 12) + 1
+                nombres_meses.append(MESES_ES[mes_m].capitalize())
+                anios_tramo.append(anio_m)
+
+            monto_red = round(monto_actual, 2)
+            subtotal = round(monto_red * cant, 2)
+            total = round(total + subtotal, 2)
+
+            anio_ini = anios_tramo[0]
+            prefijo_anio = f"año {anio_ini} " if (anio_previo is not None and anio_ini != anio_previo) else ""
+            anio_previo = anios_tramo[-1]
+            etiqueta = f"{prefijo_anio}{'-'.join(nombres_meses)}: {formatear_monto_ar(monto_red)}"
+
+            tramos.append(
+                {
+                    "meses": nombres_meses,
+                    "anio": anio_ini,
+                    "cantidad_meses": cant,
+                    "monto_mensual": monto_red,
+                    "subtotal": subtotal,
+                    "etiqueta": etiqueta,
+                }
+            )
+            monto_actual = monto_actual * factor
+            mes_cursor += cant
+
+        detalle_texto = "; ".join(t["etiqueta"] for t in tramos)
+        retencion_dgr = round(total * 0.01, 2)
+        return {
+            "es_porcentaje_fijo": True,
+            "tramos": tramos,
+            "detalle_texto": detalle_texto,
+            "total_contrato": total,
+            "retencion_dgr": retencion_dgr,
+        }
+
+    total = round(canon * meses, 2)
+    retencion_dgr = round(total * 0.01, 2)
+    return {
+        "es_porcentaje_fijo": False,
+        "tramos": [],
+        "detalle_texto": "",
+        "total_contrato": total,
+        "retencion_dgr": retencion_dgr,
+    }
 
 
 # --- CONCORDANCIA DE GÉNERO Y REDACCIÓN DE PERSONAS ---

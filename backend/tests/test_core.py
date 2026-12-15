@@ -396,3 +396,76 @@ def test_editar_acta_y_ancho_fijo_tabla(drive_temp: Path):
     assert "nacida" not in txt
     assert "20-24384732-" in txt
 
+
+def test_locacion_porcentaje_fijo_y_dgr_automatico_1pct(drive_temp: Path):
+    client = TestClient(app)
+
+    # Caso real Acta N° 78: $250.000/mes, 12 meses, aumento 15% trimestral compuesto
+    # Sin enviar sellado_dgr_monto -> debe calcular 1% automático sobre $3.745.031,25 = $37.450,31
+    payload = {
+        "tipo": "locacion_comercial",
+        "numero_acta": 130,
+        "libro": "VIII",
+        "fecha": "2026-07-01",
+        "folio_actuacion": "“B”00418890",
+        "ejemplares": 2,
+        "comparecientes": [
+            {
+                "persona": {
+                    "apellido": "GUTIERREZ",
+                    "nombre": "NANCY",
+                    "dni": "25111222",
+                    "sexo": "F",
+                    "estado_civil": "soltero",
+                    "domicilio": "Calle Alvear 968",
+                },
+                "rol": "LOCADOR",
+            },
+            {
+                "persona": {
+                    "apellido": "POZZER",
+                    "nombre": "BETIANA",
+                    "dni": "35333444",
+                    "sexo": "F",
+                    "estado_civil": "soltero",
+                    "domicilio": "Calle San Martín 400",
+                },
+                "rol": "LOCATARIO",
+            },
+        ],
+        "datos_contrato": {
+            "generar_contrato_docx": True,
+            "direccion_inmueble": "Calle Alvear 968",
+            "localidad_inmueble": "Santa Lucía",
+            "adrema": "L1-4613-1",
+            "destino": "LOCAL COMERCIAL",
+            "plazo_meses": 12,
+            "fecha_inicio": "2026-07-01",
+            "canon_mensual": 250000,
+            "ajuste_cada_meses": 3,
+            "indice_ajuste": "PORCENTAJE_FIJO",
+            "porcentaje_aumento_fijo": 15,
+            "sellado_dgr_monto": None,
+        },
+    }
+    r = client.post("/api/actas", json=payload)
+    assert r.status_code == 200, r.text
+    data = r.json()
+
+    cert_arch = next(a for a in data["archivos_generados"] if a["tipo_archivo"] == "certificacion")
+    cont_arch = next(a for a in data["archivos_generados"] if a["tipo_archivo"] == "contrato")
+
+    txt_cert = _leer_todo_docx(drive_temp / "documentos" / cert_arch["ruta_relativa"])
+    txt_cont = _leer_todo_docx(drive_temp / "documentos" / cont_arch["ruta_relativa"])
+
+    assert "15%" in txt_cert
+    assert "$287.500=" in txt_cert
+    assert "$330.625=" in txt_cert
+    assert "$380.218,75=" in txt_cert
+    assert "$37.450,31=" in txt_cert  # 1% exacto automático sobre $3.745.031,25
+
+    assert "incremento del 15% trimestralmente" in txt_cont
+    assert "Julio-Agosto-Septiembre: $250.000=" in txt_cont
+    assert "año 2027 Enero-Febrero-Marzo: $330.625=" in txt_cont
+
+

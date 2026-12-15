@@ -115,6 +115,7 @@ export interface DatosContrato {
   canon_mensual?: number | null
   ajuste_cada_meses: number
   indice_ajuste: string
+  porcentaje_aumento_fijo?: number | null
   forma_pago: string
   sellado_dgr_monto?: number | null
   sellado_ya_pagado: boolean

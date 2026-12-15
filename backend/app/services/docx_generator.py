@@ -24,6 +24,7 @@ from backend.app.models.schemas import (
 )
 from backend.app.services.argentine_utils import (
     MESES_ES,
+    calcular_cronograma_alquiler,
     calcular_fecha_vencimiento,
     dia_a_letras,
     dividir_texto_en_dos_lineas,
@@ -32,6 +33,7 @@ from backend.app.services.argentine_utils import (
     fecha_en_letras_contrato,
     fecha_larga,
     formatear_monto_ar,
+    formatear_porcentaje,
     monto_en_letras,
     numero_a_letras,
     periodicidad_ajuste_texto,
@@ -178,21 +180,54 @@ def _armar_textos_acta(
         c = acta.datos_contrato
         tipo_loc = "Contrato de Locación Comercial" if acta.tipo == TipoActa.LOCACION_COMERCIAL else "Contrato de Locación de inmueble"
         canon_fmt = formatear_monto_ar(c.canon_mensual or 0)
-        adv, _, ini_let = periodicidad_ajuste_texto(c.ajuste_cada_meses)
+        adv, adj, _ = periodicidad_ajuste_texto(c.ajuste_cada_meses)
         adrema_txt = f"; Adrema {c.adrema.strip()}" if c.adrema else ""
-        objeto_completo = (
-            f"{tipo_loc} ubicado en {c.direccion_inmueble.strip()} de la localidad de {c.localidad_inmueble.strip()}, "
-            f"precio {canon_fmt} por mes durante los primeros {c.ajuste_cada_meses} meses iniciales; "
-            f"se ajustará {adv} según {c.indice_ajuste}; duración {c.plazo_meses} meses{adrema_txt}."
+
+        crono = calcular_cronograma_alquiler(
+            canon_inicial=c.canon_mensual or 0,
+            plazo_meses=c.plazo_meses,
+            fecha_inicio=c.fecha_inicio,
+            ajuste_cada_meses=c.ajuste_cada_meses,
+            indice_ajuste=c.indice_ajuste,
+            porcentaje_fijo=c.porcentaje_aumento_fijo,
         )
+
+        if crono["es_porcentaje_fijo"] and c.porcentaje_aumento_fijo:
+            pct_str = formatear_porcentaje(c.porcentaje_aumento_fijo)
+            objeto_completo = (
+                f"{tipo_loc} ubicado en {c.direccion_inmueble.strip()} de la localidad de {c.localidad_inmueble.strip()}, "
+                f"duración {c.plazo_meses} meses{adrema_txt}. Precio {canon_fmt} por mes con incremento del {pct_str} {adj} "
+                f"({crono['detalle_texto']}); Precio Total {formatear_monto_ar(float(crono['total_contrato']))}."
+            )
+        elif c.indice_ajuste == "SIN_AUMENTO":
+            objeto_completo = (
+                f"{tipo_loc} ubicado en {c.direccion_inmueble.strip()} de la localidad de {c.localidad_inmueble.strip()}, "
+                f"precio {canon_fmt} por mes fijo; duración {c.plazo_meses} meses; "
+                f"Precio Total {formatear_monto_ar(float(crono['total_contrato']))}{adrema_txt}."
+            )
+        else:
+            objeto_completo = (
+                f"{tipo_loc} ubicado en {c.direccion_inmueble.strip()} de la localidad de {c.localidad_inmueble.strip()}, "
+                f"precio {canon_fmt} por mes durante los primeros {c.ajuste_cada_meses} meses iniciales; "
+                f"se ajustará {adv} según {c.indice_ajuste}; duración {c.plazo_meses} meses{adrema_txt}."
+            )
+
         resumen_doc = f"{tipo_loc} ({c.direccion_inmueble.strip()})"
-        if c.sellado_dgr_monto and c.sellado_dgr_monto > 0:
+
+        # Retención D.G.R. Corrientes: si no se indicó manualmente, se calcula automáticamente al 1% del total del contrato
+        dgr_monto = (
+            c.sellado_dgr_monto
+            if (c.sellado_dgr_monto is not None and c.sellado_dgr_monto > 0)
+            else float(crono["retencion_dgr"])
+        )
+        if dgr_monto > 0:
             cargas_texto = (
-                f"Se retiene la suma de {formatear_monto_ar(c.sellado_dgr_monto)}, conforme a las normas legales vigentes, "
+                f"Se retiene la suma de {formatear_monto_ar(dgr_monto)}, conforme a las normas legales vigentes, "
                 f"para ser abonado a cuenta de la D.G.R. Corrientes, dentro del plazo legal."
             )
         else:
             cargas_texto = "Impuesto de Sellos conforme normativa vigente de D.G.R. Corrientes."
+
         contiene_blancos = False
         extras = []
         if c.sellado_ya_pagado:
@@ -450,6 +485,31 @@ def generar_documentos_acta(
             g2 = _etiquetas_genero_parte(p2, "LOCATARIO")
             garante = acta.comparecientes[2] if len(acta.comparecientes) >= 3 else None
             adv, adj, ini_let = periodicidad_ajuste_texto(c.ajuste_cada_meses)
+            crono = calcular_cronograma_alquiler(
+                canon_inicial=c.canon_mensual or 0,
+                plazo_meses=c.plazo_meses,
+                fecha_inicio=c.fecha_inicio,
+                ajuste_cada_meses=c.ajuste_cada_meses,
+                indice_ajuste=c.indice_ajuste,
+                porcentaje_fijo=c.porcentaje_aumento_fijo,
+            )
+            if crono["es_porcentaje_fijo"] and c.porcentaje_aumento_fijo:
+                pct_str = formatear_porcentaje(c.porcentaje_aumento_fijo)
+                texto_ajuste = (
+                    f", el mismo sufrirá un incremento del {pct_str} {adv}, quedando de la siguiente manera: "
+                    f"{crono['detalle_texto']}."
+                )
+            elif c.indice_ajuste == "SIN_AUMENTO":
+                texto_ajuste = ", fijo e inamovible durante toda la vigencia del presente contrato."
+            else:
+                texto_ajuste = (
+                    f", durante los primeros {ini_let} meses iniciales de locación. El canon locativo mensual se ajustará "
+                    f"{adv}, conforme al artículo 1199 del Código Civil y Comercial de la Nación modificado por el artículo 257 "
+                    f"del DNU N° 70/2023, según el índice {c.indice_ajuste}; para ello {g1['art']} {g1['rol']} realizará el cálculo "
+                    f"indexatorio con una anticipación no menor a cinco (5) días al vencimiento de cada período {adj} del contrato, "
+                    f"informando el nuevo valor {g2['al']} {g2['rol']} en el domicilio objeto de este contrato o vía WhatsApp."
+                )
+
             ctx_loc = {
                 "ciudad": cfg.ciudad_defecto,
                 "departamento": cfg.departamento_defecto,
@@ -476,10 +536,7 @@ def generar_documentos_acta(
                 "descripcion_ambientes": (c.descripcion_ambientes or "").strip(),
                 "inventario_muebles": (c.inventario_muebles or "").strip(),
                 "canon_letras": monto_en_letras(c.canon_mensual or 0),
-                "periodo_inicial_letras": ini_let,
-                "ajuste_adverbio": adv,
-                "ajuste_adjetivo": adj,
-                "indice_ajuste": c.indice_ajuste,
+                "texto_clausula_segunda_ajuste": texto_ajuste,
                 "forma_pago": c.forma_pago.strip(),
                 "plazo_letras": plazo_en_letras(c.plazo_meses),
                 "fecha_inicio_larga": fecha_larga(c.fecha_inicio),

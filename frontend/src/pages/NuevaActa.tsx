@@ -48,6 +48,78 @@ function hoyISO(): string {
   return `${y}-${m}-${day}`
 }
 
+const MESES_NOMBRE = [
+  'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+  'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
+]
+
+function formatearPesosAR(n: number): string {
+  const esEntero = Math.abs(n - Math.round(n)) < 0.005
+  return '$' + n.toLocaleString('es-AR', {
+    minimumFractionDigits: esEntero ? 0 : 2,
+    maximumFractionDigits: 2,
+  })
+}
+
+function calcularResumenAlquiler(
+  canonInicial: number,
+  plazoMeses: number,
+  fechaInicioISO: string,
+  ajusteCadaMeses: number,
+  indiceAjuste: string,
+  porcentajeFijo: number,
+) {
+  const canon = Number(canonInicial) || 0
+  const meses = Math.max(1, Number(plazoMeses) || 1)
+  const cada = Math.max(1, Number(ajusteCadaMeses) || 3)
+  const [yIni, mIni] = (fechaInicioISO || hoyISO()).split('-').map(Number)
+  const anioBase = yIni || new Date().getFullYear()
+  const mesBase = (mIni || 1) - 1
+
+  if (indiceAjuste === 'PORCENTAJE_FIJO' && porcentajeFijo > 0) {
+    const tramos: { etiqueta: string; monto: number; cant: number }[] = []
+    let total = 0
+    let montoActual = canon
+    let cursor = 0
+    let anioPrevio: number | null = null
+    const factor = 1 + porcentajeFijo / 100
+
+    while (cursor < meses) {
+      const cant = Math.min(cada, meses - cursor)
+      const nombres: string[] = []
+      const anios: number[] = []
+      for (let off = 0; off < cant; off++) {
+        const idxAbs = mesBase + cursor + off
+        anios.push(anioBase + Math.floor(idxAbs / 12))
+        nombres.push(MESES_NOMBRE[idxAbs % 12])
+      }
+      const montoRed = Math.round(montoActual * 100) / 100
+      total = Math.round((total + montoRed * cant) * 100) / 100
+      const prefAnio = anioPrevio !== null && anios[0] !== anioPrevio ? `año ${anios[0]} ` : ''
+      anioPrevio = anios[anios.length - 1]
+      tramos.push({
+        etiqueta: `${prefAnio}${nombres.join('-')}: ${formatearPesosAR(montoRed)}`,
+        monto: montoRed,
+        cant,
+      })
+      montoActual = montoActual * factor
+      cursor += cant
+    }
+    return {
+      tramos,
+      totalContrato: total,
+      retencionDgr: Math.round(total * 0.01 * 100) / 100,
+    }
+  }
+
+  const total = Math.round(canon * meses * 100) / 100
+  return {
+    tramos: [] as { etiqueta: string; monto: number; cant: number }[],
+    totalContrato: total,
+    retencionDgr: Math.round(total * 0.01 * 100) / 100,
+  }
+}
+
 function calcularVencimientoPreview(inicioISO: string, meses: number): string {
   if (!inicioISO || !meses) return ''
   const [y, m, d] = inicioISO.split('-').map(Number)
@@ -146,7 +218,9 @@ export const NuevaActa: React.FC<NuevaActaProps> = ({
   const [canonMensual, setCanonMensual] = useState<number>(300000)
   const [ajusteCadaMeses, setAjusteCadaMeses] = useState<number>(3)
   const [indiceAjuste, setIndiceAjuste] = useState('ICL')
-  const [selladoDgr, setSelladoDgr] = useState<number>(0)
+  const [porcentajeAumentoFijo, setPorcentajeAumentoFijo] = useState<number>(15)
+  const [selladoDgr, setSelladoDgr] = useState<number>(36000)
+  const [selladoEditadoManual, setSelladoEditadoManual] = useState(false)
   const [selladoYaPagado, setSelladoYaPagado] = useState(false)
   const [enVentaClausula, setEnVentaClausula] = useState(false)
 
@@ -223,7 +297,9 @@ export const NuevaActa: React.FC<NuevaActaProps> = ({
         setCanonMensual(c.canon_mensual || 300000)
         setAjusteCadaMeses(c.ajuste_cada_meses)
         setIndiceAjuste(c.indice_ajuste)
+        setPorcentajeAumentoFijo(c.porcentaje_aumento_fijo || 15)
         setSelladoDgr(c.sellado_dgr_monto || 0)
+        setSelladoEditadoManual(Boolean(c.sellado_dgr_monto))
         setSelladoYaPagado(c.sellado_ya_pagado)
         setEnVentaClausula(c.en_venta_clausula)
       }
@@ -340,6 +416,25 @@ export const NuevaActa: React.FC<NuevaActaProps> = ({
     [fechaInicio, plazoMeses],
   )
 
+  const resumenAlquiler = useMemo(
+    () =>
+      calcularResumenAlquiler(
+        canonMensual,
+        plazoMeses,
+        fechaInicio,
+        ajusteCadaMeses,
+        indiceAjuste,
+        porcentajeAumentoFijo,
+      ),
+    [canonMensual, plazoMeses, fechaInicio, ajusteCadaMeses, indiceAjuste, porcentajeAumentoFijo],
+  )
+
+  useEffect(() => {
+    if (!selladoEditadoManual && (tipo === 'locacion_vivienda' || tipo === 'locacion_comercial')) {
+      setSelladoDgr(resumenAlquiler.retencionDgr)
+    }
+  }, [resumenAlquiler.retencionDgr, selladoEditadoManual, tipo])
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError(null)
@@ -400,8 +495,12 @@ export const NuevaActa: React.FC<NuevaActaProps> = ({
           canon_mensual: tipo === 'comodato' ? null : Number(canonMensual),
           ajuste_cada_meses: Number(ajusteCadaMeses),
           indice_ajuste: indiceAjuste,
+          porcentaje_aumento_fijo:
+            tipo !== 'comodato' && indiceAjuste === 'PORCENTAJE_FIJO'
+              ? Number(porcentajeAumentoFijo)
+              : null,
           forma_pago: 'en efectivo o por transferencia electrónica a la cuenta del locador/a',
-          sellado_dgr_monto: tipo === 'comodato' ? null : Number(selladoDgr || 0),
+          sellado_dgr_monto: tipo === 'comodato' ? null : Number(selladoDgr || resumenAlquiler.retencionDgr),
           sellado_ya_pagado: selladoYaPagado,
           servicios_a_cargo:
             'Aguas de Corrientes S.A., energía eléctrica (D.P.E.C.) y cualquier otro servicio que solicite voluntariamente',
@@ -999,52 +1098,127 @@ export const NuevaActa: React.FC<NuevaActaProps> = ({
             </div>
 
             {tipo !== 'comodato' && (
-              <div className="grid grid-cols-1 gap-4 rounded-xl border border-indigo-100 bg-indigo-50/50 p-4 md:grid-cols-4">
-                <div>
-                  <label className="etiqueta-campo">Alquiler mensual ($) *</label>
-                  <input
-                    type="number"
-                    required
-                    min={1}
-                    value={canonMensual}
-                    onChange={(e) => setCanonMensual(Number(e.target.value))}
-                    className="input-campo font-bold"
-                  />
+              <div className="space-y-4 rounded-xl border border-indigo-100 bg-indigo-50/50 p-4">
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
+                  <div>
+                    <label className="etiqueta-campo">Alquiler mensual inicial ($) *</label>
+                    <input
+                      type="number"
+                      required
+                      min={1}
+                      value={canonMensual}
+                      onChange={(e) => setCanonMensual(Number(e.target.value))}
+                      className="input-campo font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="etiqueta-campo">Tipo de aumento</label>
+                    <select
+                      value={indiceAjuste}
+                      onChange={(e) => setIndiceAjuste(e.target.value)}
+                      className="input-campo"
+                    >
+                      <option value="ICL">ICL (Índice Contratos Locación)</option>
+                      <option value="IPC">IPC (Inflación INDEC)</option>
+                      <option value="PORCENTAJE_FIJO">Porcentaje fijo (ej. 15%)</option>
+                      <option value="SIN_AUMENTO">Sin aumento (precio fijo)</option>
+                    </select>
+                  </div>
+
+                  {indiceAjuste !== 'SIN_AUMENTO' && (
+                    <div>
+                      <label className="etiqueta-campo">Aumento cada (meses)</label>
+                      <select
+                        value={ajusteCadaMeses}
+                        onChange={(e) => setAjusteCadaMeses(Number(e.target.value))}
+                        className="input-campo"
+                      >
+                        <option value={2}>Cada 2 meses (Bimestral)</option>
+                        <option value={3}>Cada 3 meses (Trimestral)</option>
+                        <option value={4}>Cada 4 meses (Cuatrimestral)</option>
+                        <option value={6}>Cada 6 meses (Semestral)</option>
+                        <option value={12}>Cada 12 meses (Anual)</option>
+                      </select>
+                    </div>
+                  )}
+
+                  {indiceAjuste === 'PORCENTAJE_FIJO' && (
+                    <div>
+                      <label className="etiqueta-campo">Porcentaje de aumento (%) *</label>
+                      <input
+                        type="number"
+                        required
+                        min={0.1}
+                        max={500}
+                        step="0.5"
+                        value={porcentajeAumentoFijo}
+                        onChange={(e) => setPorcentajeAumentoFijo(Number(e.target.value))}
+                        placeholder="Ej: 15"
+                        className="input-campo font-bold"
+                      />
+                    </div>
+                  )}
+
+                  <div>
+                    <label className="etiqueta-campo flex items-center justify-between">
+                      <span>Retención D.G.R. (1%)</span>
+                      {selladoEditadoManual && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelladoEditadoManual(false)
+                            setSelladoDgr(resumenAlquiler.retencionDgr)
+                          }}
+                          className="text-xs font-bold text-notaria-600 hover:underline"
+                        >
+                          Recalcular 1%
+                        </button>
+                      )}
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      step="0.01"
+                      value={selladoDgr}
+                      onChange={(e) => {
+                        setSelladoEditadoManual(true)
+                        setSelladoDgr(Number(e.target.value))
+                      }}
+                      className="input-campo font-bold text-emerald-800"
+                    />
+                  </div>
                 </div>
-                <div>
-                  <label className="etiqueta-campo">Ajuste cada (meses)</label>
-                  <select
-                    value={ajusteCadaMeses}
-                    onChange={(e) => setAjusteCadaMeses(Number(e.target.value))}
-                    className="input-campo"
-                  >
-                    <option value={3}>Cada 3 meses (Trimestral)</option>
-                    <option value={4}>Cada 4 meses (Cuatrimestral)</option>
-                    <option value={6}>Cada 6 meses (Semestral)</option>
-                    <option value={12}>Cada 12 meses (Anual)</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="etiqueta-campo">Índice de ajuste</label>
-                  <select
-                    value={indiceAjuste}
-                    onChange={(e) => setIndiceAjuste(e.target.value)}
-                    className="input-campo"
-                  >
-                    <option value="ICL">ICL (Índice Contratos Locación)</option>
-                    <option value="IPC">IPC (Inflación INDEC)</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="etiqueta-campo">Retención Sellos DGR ($)</label>
-                  <input
-                    type="number"
-                    min={0}
-                    value={selladoDgr}
-                    onChange={(e) => setSelladoDgr(Number(e.target.value))}
-                    placeholder="Ej: 30000"
-                    className="input-campo"
-                  />
+
+                {/* Resumen en vivo de total del contrato, tramos y 1% DGR */}
+                <div className="rounded-xl border border-indigo-200 bg-white p-3.5 text-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-slate-700">
+                      Monto total del contrato:{' '}
+                      <strong className="text-slate-900">
+                        {formatearPesosAR(resumenAlquiler.totalContrato)}
+                      </strong>
+                    </span>
+                    <span className="rounded-lg bg-emerald-100 px-3 py-1 font-bold text-emerald-900">
+                      Sellado D.G.R. automático (1%): {formatearPesosAR(resumenAlquiler.retencionDgr)}
+                    </span>
+                  </div>
+                  {resumenAlquiler.tramos.length > 0 && (
+                    <div className="mt-2.5 border-t border-slate-100 pt-2">
+                      <div className="mb-1.5 text-xs font-bold uppercase tracking-wide text-indigo-700">
+                        Cronograma con aumento compuesto del {porcentajeAumentoFijo}%:
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {resumenAlquiler.tramos.map((t, i) => (
+                          <span
+                            key={i}
+                            className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-800"
+                          >
+                            {t.etiqueta}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
             )}

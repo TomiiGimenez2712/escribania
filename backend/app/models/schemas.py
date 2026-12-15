@@ -165,9 +165,10 @@ class DatosContrato(BaseModel):
     # Campos exclusivos de Locación
     canon_mensual: Optional[float] = Field(default=None)
     ajuste_cada_meses: int = Field(default=3, description="3=trimestral, 4=cuatrimestral, 6=semestral")
-    indice_ajuste: str = Field(default="ICL", description="ICL o IPC")
+    indice_ajuste: str = Field(default="ICL", description="ICL, IPC, PORCENTAJE_FIJO o SIN_AUMENTO")
+    porcentaje_aumento_fijo: Optional[float] = Field(default=None, ge=0, le=500, description="Ej: 15 para aumento del 15% por período")
     forma_pago: str = Field(default="en efectivo o por transferencia electrónica a la cuenta del locador/a")
-    sellado_dgr_monto: Optional[float] = Field(default=None, description="Monto retenido a cuenta de DGR Corrientes")
+    sellado_dgr_monto: Optional[float] = Field(default=None, description="Monto retenido a cuenta de DGR Corrientes (por defecto 1% del total del contrato)")
     sellado_ya_pagado: bool = Field(default=False, description="Si se adjunta comprobante de pago de sellos")
     servicios_a_cargo: str = Field(default="Aguas de Corrientes S.A., energía eléctrica (D.P.E.C.) y cualquier otro servicio que solicite voluntariamente")
     en_venta_clausula: bool = Field(default=False)
