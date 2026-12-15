@@ -98,6 +98,12 @@ def _mostrar_error_windows(mensaje: str) -> None:
 
 
 def main() -> None:
+    # Identificador propio de la app en Windows para que la barra de tareas use nuestro ícono
+    try:
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("EscribaniaLopez.GestionNotarial.1")
+    except Exception:
+        pass
+
     puerto = _buscar_puerto_libre(8745)
     url = f"http://127.0.0.1:{puerto}"
 
