@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { BookOpen, Download, ExternalLink, FileSpreadsheet, Search, Trash2 } from 'lucide-react'
+import { BookOpen, Download, Edit3, ExternalLink, FileSpreadsheet, Search, Trash2 } from 'lucide-react'
 import { api } from '../api/client'
 import type { Acta, ConfiguracionSistema } from '../types'
 
@@ -7,9 +7,15 @@ interface HistorialActasProps {
   actas: Acta[]
   config: ConfiguracionSistema | null
   onRefrescar: () => void
+  onEditarActa: (acta: Acta) => void
 }
 
-export const HistorialActas: React.FC<HistorialActasProps> = ({ actas, config, onRefrescar }) => {
+export const HistorialActas: React.FC<HistorialActasProps> = ({
+  actas,
+  config,
+  onRefrescar,
+  onEditarActa,
+}) => {
   const [buscar, setBuscar] = useState('')
   const [generandoIndice, setGenerandoIndice] = useState(false)
 
@@ -116,14 +122,24 @@ export const HistorialActas: React.FC<HistorialActasProps> = ({ actas, config, o
                   <p className="text-sm text-slate-600">{a.resumen_documento}</p>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => eliminar(a)}
-                  className="rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                  title="Eliminar registro del historial"
-                >
-                  <Trash2 className="h-5 w-5" />
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => onEditarActa(a)}
+                    className="btn-secundario text-sm"
+                  >
+                    <Edit3 className="h-4 w-4" />
+                    Editar y regenerar Word
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => eliminar(a)}
+                    className="rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                    title="Eliminar registro del historial"
+                  >
+                    <Trash2 className="h-5 w-5" />
+                  </button>
+                </div>
               </div>
 
               <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-3">

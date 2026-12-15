@@ -22,6 +22,7 @@ import type {
 export default function App() {
   const [seccion, setSeccion] = useState<Seccion>('inicio')
   const [tipoActaInicial, setTipoActaInicial] = useState<TipoActa>('formulario_08')
+  const [actaEditando, setActaEditando] = useState<Acta | null>(null)
 
   const [config, setConfig] = useState<ConfiguracionSistema | null>(null)
   const [sync, setSync] = useState<EstadoSincronizacion | null>(null)
@@ -63,7 +64,14 @@ export default function App() {
   }, [cargarTodo])
 
   const iniciarTramite = (tipo: TipoActa) => {
+    setActaEditando(null)
     setTipoActaInicial(tipo)
+    setSeccion('nueva_acta')
+  }
+
+  const editarActa = (acta: Acta) => {
+    setActaEditando(acta)
+    setTipoActaInicial(acta.tipo)
     setSeccion('nueva_acta')
   }
 
@@ -79,6 +87,7 @@ export default function App() {
     <Layout
       seccion={seccion}
       onCambiarSeccion={(s) => {
+        if (s !== 'nueva_acta') setActaEditando(null)
         setSeccion(s)
         cargarTodo()
       }}
@@ -93,17 +102,23 @@ export default function App() {
           ultimasActas={actas}
           onIniciarTramite={iniciarTramite}
           onIrASeccion={setSeccion}
+          onEditarActa={editarActa}
         />
       )}
 
       {seccion === 'nueva_acta' && (
         <NuevaActa
           tipoInicial={tipoActaInicial}
+          actaEditando={actaEditando}
           config={config}
           correlativo={correlativo}
           personas={personas}
           inmuebles={inmuebles}
           onActaCreada={() => cargarTodo()}
+          onCancelarEdicion={() => {
+            setActaEditando(null)
+            setSeccion('historial')
+          }}
         />
       )}
 
@@ -112,7 +127,12 @@ export default function App() {
       )}
 
       {seccion === 'historial' && (
-        <HistorialActas actas={actas} config={config} onRefrescar={cargarTodo} />
+        <HistorialActas
+          actas={actas}
+          config={config}
+          onRefrescar={cargarTodo}
+          onEditarActa={editarActa}
+        />
       )}
 
       {seccion === 'personas' && (

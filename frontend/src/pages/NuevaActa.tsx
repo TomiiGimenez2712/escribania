@@ -25,11 +25,13 @@ import type {
 
 interface NuevaActaProps {
   tipoInicial: TipoActa
+  actaEditando?: Acta | null
   config: ConfiguracionSistema | null
   correlativo: CorrelativoSugerido | null
   personas: Persona[]
   inmuebles: Inmueble[]
   onActaCreada: (acta: Acta) => void
+  onCancelarEdicion?: () => void
 }
 
 const TODOS_RUBROS_08 = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O']
@@ -89,11 +91,13 @@ function crearComparecientesIniciales(tipo: TipoActa, varianteF08: VarianteF08 =
 
 export const NuevaActa: React.FC<NuevaActaProps> = ({
   tipoInicial,
+  actaEditando = null,
   config,
   correlativo,
   personas,
   inmuebles,
   onActaCreada,
+  onCancelarEdicion,
 }) => {
   const [tipo, setTipo] = useState<TipoActa>(tipoInicial)
   const [numeroActa, setNumeroActa] = useState<number>(correlativo?.proximo_numero_acta || 120)
@@ -166,6 +170,82 @@ export const NuevaActa: React.FC<NuevaActaProps> = ({
   const [actaGenerada, setActaGenerada] = useState<Acta | null>(null)
 
   useEffect(() => {
+    if (actaEditando) {
+      setTipo(actaEditando.tipo)
+      setNumeroActa(actaEditando.numero_acta)
+      setLibro(actaEditando.libro)
+      setFecha(actaEditando.fecha)
+      setFolioActuacion(actaEditando.folio_actuacion)
+      setEjemplares(actaEditando.ejemplares)
+      setComparecientes(
+        actaEditando.comparecientes.map((c) => ({
+          ...c,
+          persona: { ...personaVacia(), ...c.persona },
+        })),
+      )
+      setObservacionesAdicionales(actaEditando.observaciones_adicionales || '')
+      setActaGenerada(null)
+      setError(null)
+
+      if (actaEditando.datos_f08) {
+        const d = actaEditando.datos_f08
+        setVarianteF08(d.variante)
+        setEsMoto(d.es_moto)
+        setNumeroF08(d.numero_f08)
+        setDominio(d.dominio)
+        setMarca(d.marca)
+        setTipoVehiculo(d.tipo_vehiculo || '')
+        setModeloVehiculo(d.modelo_vehiculo || '')
+        setRubros08(d.rubros_en_blanco || RUBROS_DEFECTO_VENDEDOR)
+        setIncluirF04(d.incluir_f04)
+        setNumeroF04(d.numero_f04 || '')
+        setRubros04(d.rubros_blanco_f04 || RUBROS_DEFECTO_04)
+        setGenerarConstancia(d.generar_constancia_tramite)
+      }
+      if (actaEditando.datos_contrato) {
+        const c = actaEditando.datos_contrato
+        setGenerarContratoDocx(c.generar_contrato_docx)
+        setNoEsDeAutoria(c.no_es_de_autoria)
+        setModeloComodato(c.modelo_comodato)
+        setInmuebleId(c.inmueble_id || '')
+        setDireccionInmueble(c.direccion_inmueble)
+        setLocalidadInmueble(c.localidad_inmueble || 'Santa Lucía')
+        setAdrema(c.adrema || '')
+        setManzanaLote(c.manzana_lote || '')
+        setDescripcionAmbientes(c.descripcion_ambientes || '')
+        setInventarioMuebles(c.inventario_muebles || '')
+        setDestino(c.destino)
+        setPlazoMeses(c.plazo_meses)
+        setFechaInicio(c.fecha_inicio)
+        setMultaDiaria(c.multa_diaria_comodato)
+        setPreavisoDias(c.preaviso_dias_comodato)
+        setPintadoANuevo(c.pintado_a_nuevo)
+        setCanonMensual(c.canon_mensual || 300000)
+        setAjusteCadaMeses(c.ajuste_cada_meses)
+        setIndiceAjuste(c.indice_ajuste)
+        setSelladoDgr(c.sellado_dgr_monto || 0)
+        setSelladoYaPagado(c.sellado_ya_pagado)
+        setEnVentaClausula(c.en_venta_clausula)
+      }
+      if (actaEditando.datos_cartilla) {
+        const dc = actaEditando.datos_cartilla
+        setInstitucion(dc.institucion)
+        setPromocionTexto(dc.promocion_texto)
+        setAnioIngreso(dc.anio_ingreso)
+        setDescripcionCartilla(dc.descripcion_documento || '')
+        setEsMenorConAutorizacion(dc.es_menor_con_autorizacion)
+        setGenerarAutorizacionDocx(dc.generar_autorizacion_docx)
+      }
+      if (actaEditando.datos_otro) {
+        const o = actaEditando.datos_otro
+        setTituloOtro(o.titulo_documento)
+        setDescripcionOtro(o.descripcion_objeto)
+        setCargasOtro(o.cargas_fiscales)
+        setBlancosOtro(o.contiene_blancos)
+      }
+      return
+    }
+
     setTipo(tipoInicial)
     setComparecientes(crearComparecientesIniciales(tipoInicial))
     setActaGenerada(null)
@@ -174,15 +254,15 @@ export const NuevaActa: React.FC<NuevaActaProps> = ({
     } else if (tipoInicial === 'locacion_vivienda' || tipoInicial === 'comodato') {
       setDestino('VIVIENDA FAMILIAR')
     }
-  }, [tipoInicial])
+  }, [tipoInicial, actaEditando])
 
   useEffect(() => {
-    if (correlativo) {
+    if (correlativo && !actaEditando) {
       setNumeroActa(correlativo.proximo_numero_acta)
       setLibro(correlativo.libro)
       setFolioActuacion(correlativo.folio_actuacion_sugerido)
     }
-  }, [correlativo])
+  }, [correlativo, actaEditando])
 
   const cambiarTipo = (nuevoTipo: TipoActa) => {
     setTipo(nuevoTipo)
@@ -346,9 +426,11 @@ export const NuevaActa: React.FC<NuevaActaProps> = ({
         }
       }
 
-      const creada = await api.crearActa(payload)
-      setActaGenerada(creada)
-      onActaCreada(creada)
+      const resultado = actaEditando
+        ? await api.actualizarActa(actaEditando.id, payload)
+        : await api.crearActa(payload)
+      setActaGenerada(resultado)
+      onActaCreada(resultado)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Ocurrió un error al generar los documentos.')
     } finally {
@@ -428,11 +510,12 @@ export const NuevaActa: React.FC<NuevaActaProps> = ({
             ))}
           </div>
 
-          <div className="flex justify-end pt-3">
+          <div className="flex justify-end gap-3 pt-3">
             <button
               type="button"
               onClick={() => {
                 setActaGenerada(null)
+                onCancelarEdicion?.()
                 setComparecientes(crearComparecientesIniciales(tipo, varianteF08, esMenorConAutorizacion))
               }}
               className="btn-exito"
@@ -448,11 +531,24 @@ export const NuevaActa: React.FC<NuevaActaProps> = ({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
-      <div>
-        <h2 className="text-3xl font-extrabold text-slate-900">Nueva Acta y Documentos</h2>
-        <p className="mt-1 text-base text-slate-600">
-          Completá los 3 pasos. Las fechas en letras, el CUIL, los géneros y el Libro se completan solos.
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 className="text-3xl font-extrabold text-slate-900">
+            {actaEditando
+              ? `Editando Acta N° ${actaEditando.numero_acta} (Libro ${actaEditando.libro})`
+              : 'Nueva Acta y Documentos'}
+          </h2>
+          <p className="mt-1 text-base text-slate-600">
+            {actaEditando
+              ? 'Corregí lo que necesites y apretá Guardar: se regeneran automáticamente todos los archivos Word con los datos corregidos.'
+              : 'Completá los 3 pasos. Las fechas en letras, el CUIL, los géneros y el Libro se completan solos.'}
+          </p>
+        </div>
+        {actaEditando && onCancelarEdicion && (
+          <button type="button" onClick={onCancelarEdicion} className="btn-secundario">
+            Cancelar edición
+          </button>
+        )}
       </div>
 
       {/* Selector de tipo */}
@@ -747,30 +843,63 @@ export const NuevaActa: React.FC<NuevaActaProps> = ({
               </div>
             )}
 
-            <div className="flex flex-wrap gap-6">
-              <label className="flex cursor-pointer items-center gap-2.5 text-base font-semibold text-slate-800">
-                <input
-                  type="checkbox"
-                  checked={generarContratoDocx}
-                  disabled={noEsDeAutoria}
-                  onChange={(e) => setGenerarContratoDocx(e.target.checked)}
-                  className="h-5 w-5 rounded text-notaria-600"
-                />
-                Generar el Contrato en Word además de la Certificación y el Libro
-              </label>
-
-              <label className="flex cursor-pointer items-center gap-2.5 text-base font-semibold text-slate-800">
-                <input
-                  type="checkbox"
-                  checked={noEsDeAutoria}
-                  onChange={(e) => {
-                    setNoEsDeAutoria(e.target.checked)
-                    if (e.target.checked) setGenerarContratoDocx(false)
+            <div>
+              <label className="etiqueta-campo">¿Qué documentos querés generar para este contrato?</label>
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setGenerarContratoDocx(true)
+                    setNoEsDeAutoria(false)
                   }}
-                  className="h-5 w-5 rounded text-notaria-600"
-                />
-                El contrato lo trajeron hecho (no es de autoría de la escribana)
-              </label>
+                  className={`rounded-xl border-2 p-3.5 text-left transition ${
+                    generarContratoDocx && !noEsDeAutoria
+                      ? 'border-notaria-600 bg-notaria-50'
+                      : 'border-slate-200 bg-white hover:border-notaria-300'
+                  }`}
+                >
+                  <div className="font-bold text-slate-900">Contrato + Certificación + Libro</div>
+                  <div className="mt-0.5 text-xs text-slate-600">
+                    Redacta el contrato completo en Word junto con la certificación y el libro.
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setGenerarContratoDocx(false)
+                    setNoEsDeAutoria(true)
+                  }}
+                  className={`rounded-xl border-2 p-3.5 text-left transition ${
+                    noEsDeAutoria
+                      ? 'border-notaria-600 bg-notaria-50'
+                      : 'border-slate-200 bg-white hover:border-notaria-300'
+                  }`}
+                >
+                  <div className="font-bold text-slate-900">Lo trajeron hecho (no es de autoría)</div>
+                  <div className="mt-0.5 text-xs text-slate-600">
+                    Genera solo Certificación + Libro y agrega la aclaración de que no es de autoría.
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setGenerarContratoDocx(false)
+                    setNoEsDeAutoria(false)
+                  }}
+                  className={`rounded-xl border-2 p-3.5 text-left transition ${
+                    !generarContratoDocx && !noEsDeAutoria
+                      ? 'border-notaria-600 bg-notaria-50'
+                      : 'border-slate-200 bg-white hover:border-notaria-300'
+                  }`}
+                >
+                  <div className="font-bold text-slate-900">Solo Certificación + Libro</div>
+                  <div className="mt-0.5 text-xs text-slate-600">
+                    Si ya tenés el contrato impreso y solo necesitás la certificación y el libro.
+                  </div>
+                </button>
+              </div>
             </div>
 
             {tipo === 'comodato' && generarContratoDocx && !noEsDeAutoria && (
@@ -1169,10 +1298,19 @@ export const NuevaActa: React.FC<NuevaActaProps> = ({
         </div>
       )}
 
-      <div className="flex justify-end">
+      <div className="flex justify-end gap-3">
+        {actaEditando && onCancelarEdicion && (
+          <button type="button" onClick={onCancelarEdicion} className="btn-secundario px-6 py-4 text-base">
+            Cancelar
+          </button>
+        )}
         <button type="submit" disabled={enviando} className="btn-exito px-8 py-4 text-lg">
           <FilePlus2 className="h-6 w-6" />
-          {enviando ? 'Generando documentos Word...' : 'Generar todos los documentos en Word'}
+          {enviando
+            ? 'Generando documentos Word...'
+            : actaEditando
+              ? 'Guardar cambios y regenerar todos los Word'
+              : 'Generar todos los documentos en Word'}
         </button>
       </div>
     </form>

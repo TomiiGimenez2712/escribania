@@ -31,10 +31,16 @@ El sistema ya te sugiere automáticamente el **próximo número de Acta**, el **
 
 ### Paso 3: Cargar las personas que firman
 - Si la persona ya vino antes, escribila en el buscador **“Buscar cliente ya cargado”** y hacé clic en su nombre: se completa todo solo.
-- Si es nueva, completá Apellido, Nombre, DNI y Sexo: el **CUIL se calcula solo** y el sistema pone automáticamente todos los géneros (*nacido/nacida*, *soltero/soltera*, *EL/LA COMODATARIO/A*).
+- Si es nueva, completá Apellido, Nombre, DNI y elegí **Masculino** o **Femenino**: el **CUIL se calcula al instante** y el sistema pone automáticamente todos los géneros (*nacido/nacida*, *soltero/soltera*, *EL/LA COMODATARIO/A*).
 - **Tip rápido:** si tenés el lector de código de barras (o escaneás el dorso del DNI), apretá **“Leer código DNI”** y carga casi todo sin tipear nada.
 
 Al terminar, apretá el botón verde **“Generar todos los documentos en Word”**.
+
+### ¿Te equivocaste en un dato después de generar?
+No hace falta corregir documento por documento en Word:
+1. Entrá a **Historial e Índice** (o en **Inicio** en *Últimas actas*).
+2. Tocá **“Editar y regenerar Word”** en esa acta.
+3. Corregí el dato que haga falta y tocá **“Guardar cambios y regenerar todos los Word”**: se actualizan solos el Contrato, la Certificación, el Libro y el Índice.
 
 ---
 

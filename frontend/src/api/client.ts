@@ -90,6 +90,8 @@ export const api = {
   },
   crearActa: (data: ActaCreate) =>
     req<Acta>('/api/actas', { method: 'POST', body: JSON.stringify(data) }),
+  actualizarActa: (id: string, data: ActaCreate) =>
+    req<Acta>(`/api/actas/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   eliminarActa: (id: string) =>
     req<{ ok: boolean }>(`/api/actas/${id}`, { method: 'DELETE' }),
   generarIndice: (libro?: string) =>

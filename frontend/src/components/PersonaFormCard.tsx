@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { QrCode, Search, Trash2, UserCheck, Sparkles } from 'lucide-react'
 import { api } from '../api/client'
+import { calcularCuilLocal, formatearDni, limpiarDni } from '../utils/cuil'
 import type { ComparecienteActa, EstadoCivil, Persona, PersonaBase, Sexo } from '../types'
 
 interface PersonaFormCardProps {
@@ -101,16 +102,15 @@ export const PersonaFormCard: React.FC<PersonaFormCardProps> = ({
     setMostrarLista(false)
   }
 
-  const autocalcularCuil = async (dniActual: string, sexoActual: Sexo) => {
-    const digitos = dniActual.replace(/\D/g, '')
+  const aplicarCuilSincrono = (dniActual: string, sexoActual: Sexo, cambiosExtra: Partial<PersonaBase> = {}) => {
+    const digitos = limpiarDni(dniActual)
+    const cambios: Partial<PersonaBase> = { ...cambiosExtra, sexo: sexoActual }
     if (digitos.length >= 7 && digitos.length <= 8) {
-      try {
-        const res = await api.calcularCuil(digitos, sexoActual)
-        actualizarPersona({ dni: res.dni, cuil: res.cuil, sexo: sexoActual })
-      } catch {
-        // Silencioso si está incompleto
-      }
+      const cuilCalc = calcularCuilLocal(digitos, sexoActual)
+      cambios.dni = formatearDni(digitos)
+      if (cuilCalc) cambios.cuil = cuilCalc
     }
+    actualizarPersona(cambios)
   }
 
   const procesarCodigoDni = async () => {
@@ -295,39 +295,61 @@ export const PersonaFormCard: React.FC<PersonaFormCardProps> = ({
             type="text"
             required
             value={p.dni}
-            onChange={(e) => actualizarPersona({ dni: e.target.value })}
-            onBlur={() => autocalcularCuil(p.dni, p.sexo)}
+            onChange={(e) => {
+              const nuevoDni = e.target.value
+              const digitos = limpiarDni(nuevoDni)
+              const cuilAuto = digitos.length >= 7 && digitos.length <= 8 ? calcularCuilLocal(digitos, p.sexo) : p.cuil
+              actualizarPersona({ dni: nuevoDni, cuil: cuilAuto || '' })
+            }}
+            onBlur={() => aplicarCuilSincrono(p.dni, p.sexo)}
             placeholder="Ej: 45.456.802"
             className="input-campo"
           />
         </div>
         <div>
           <label className="etiqueta-campo">Sexo (define género automático) *</label>
-          <select
-            value={p.sexo}
-            onChange={(e) => {
-              const nuevoSexo = e.target.value as Sexo
-              actualizarPersona({
-                sexo: nuevoSexo,
-                nacionalidad: nuevoSexo === 'F' ? 'argentina' : 'argentino',
-              })
-              autocalcularCuil(p.dni, nuevoSexo)
-            }}
-            className="input-campo"
-          >
-            <option value="M">Masculino (nacido, soltero, EL...)</option>
-            <option value="F">Femenino (nacida, soltera, LA...)</option>
-          </select>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                aplicarCuilSincrono(p.dni, 'M', {
+                  nacionalidad: 'argentino',
+                })
+              }
+              className={`rounded-xl border-2 px-3 py-3 text-sm font-bold transition ${
+                p.sexo === 'M'
+                  ? 'border-notaria-600 bg-notaria-600 text-white shadow-sm'
+                  : 'border-slate-300 bg-white text-slate-700 hover:border-notaria-300'
+              }`}
+            >
+              Masculino
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                aplicarCuilSincrono(p.dni, 'F', {
+                  nacionalidad: 'argentina',
+                })
+              }
+              className={`rounded-xl border-2 px-3 py-3 text-sm font-bold transition ${
+                p.sexo === 'F'
+                  ? 'border-notaria-600 bg-notaria-600 text-white shadow-sm'
+                  : 'border-slate-300 bg-white text-slate-700 hover:border-notaria-300'
+              }`}
+            >
+              Femenino
+            </button>
+          </div>
         </div>
         <div>
           <label className="etiqueta-campo flex items-center justify-between">
             <span>C.U.I.L.</span>
             <button
               type="button"
-              onClick={() => autocalcularCuil(p.dni, p.sexo)}
+              onClick={() => aplicarCuilSincrono(p.dni, p.sexo)}
               className="inline-flex items-center gap-1 text-xs font-bold text-notaria-600 hover:underline"
             >
-              <Sparkles className="h-3 w-3" /> Calcular solo
+              <Sparkles className="h-3 w-3" /> Recalcular
             </button>
           </label>
           <input

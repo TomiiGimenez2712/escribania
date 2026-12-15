@@ -1,6 +1,7 @@
 import React from 'react'
 import {
   Car,
+  Edit3,
   FileSignature,
   Home,
   GraduationCap,
@@ -18,6 +19,7 @@ interface InicioProps {
   ultimasActas: Acta[]
   onIniciarTramite: (tipo: TipoActa) => void
   onIrASeccion: (s: Seccion) => void
+  onEditarActa: (acta: Acta) => void
 }
 
 const ACCESOS: {
@@ -77,6 +79,7 @@ export const Inicio: React.FC<InicioProps> = ({
   ultimasActas,
   onIniciarTramite,
   onIrASeccion,
+  onEditarActa,
 }) => {
   const abrirWord = async (ruta: string) => {
     try {
@@ -186,6 +189,14 @@ export const Inicio: React.FC<InicioProps> = ({
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => onEditarActa(a)}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-notaria-200 bg-white px-3 py-1.5 text-xs font-bold text-notaria-700 hover:bg-notaria-50"
+                  >
+                    <Edit3 className="h-3.5 w-3.5" />
+                    Editar
+                  </button>
                   {a.archivos_generados.slice(0, 3).map((arch) => (
                     <button
                       key={arch.ruta_relativa}
