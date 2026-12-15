@@ -1,0 +1,76 @@
+# Arquitectura y Escalabilidad del Sistema
+
+Este documento explica las decisiones técnicas del sistema para facilitar su mantenimiento y crecimiento futuro (por ejemplo, sumar el módulo de **Escrituras + IN.VI.CO.** en Fase 2 o migrar a base de datos en la nube).
+
+## 1. Arquitectura en capas
+
+```
+frontend/ (React + TypeScript + Tailwind CSS)
+    │  HTTP / JSON (/api/*)
+    ▼
+backend/app/routers/          -> Endpoints FastAPI (actas, personas, inmuebles, fotocopias, configuración)
+    │
+    ├── backend/app/services/ -> Lógica de dominio pura
+    │      ├── argentine_utils.py  (CUIL, PDF417 DNI, letras, fechas, concordancia de género)
+    │      └── docx_generator.py   (render docxtpl sobre plantillas calibradas + validaciones)
+    │
+    └── backend/app/repositories/
+           ├── base.py             (Interfaz abstracta RepositorioNotarial)
+           └── drive_json_repo.py  (Implementación actual segura para Google Drive)
+```
+
+### Por qué es escalable
+- **Separación de persistencia (`RepositorioNotarial`)**: ningún router ni servicio sabe si los datos vienen de archivos JSON en Google Drive, SQLite o PostgreSQL. Si el día de mañana la escribanía quiere trabajar desde la web con un servidor propio o Supabase, solo se agrega una nueva clase que implemente `RepositorioNotarial`.
+- **Servidor unificado**: FastAPI sirve tanto la API (`/api/*`) como el frontend compilado (`frontend/dist`), por lo que en las PCs de uso diario solo se ejecuta un proceso liviano (`INICIAR_SISTEMA.bat`).
+- **Plantillas `.docx` desacopladas del código**: el texto legal y la geometría de impresión viven en `backend/templates/*.docx` y se regeneran de forma 100% reproducible con `backend/templates/build_templates.py`.
+
+---
+
+## 2. Estrategia de sincronización con Google Drive (Multi-PC)
+
+El sistema se usa en 2 o 3 computadoras sincronizadas mediante la misma cuenta de Google Drive (oficina, casa y PC de ayuda).
+
+### Por qué NO se guardó un archivo `.sqlite` dentro de Google Drive
+SQLite utiliza archivos auxiliares (`-wal`, `-shm`) y bloqueos a nivel de sistema operativo que Google Drive no sincroniza de forma atómica. Si dos PCs abren la app a la vez o Drive sincroniza mientras hay una transacción abierta, la base puede corromperse o generar copias divergentes donde se pierden actas.
+
+### Cómo lo resolvemos en `DriveJsonRepository`
+1. **Un archivo JSON por registro** dentro de `<CarpetaDrive>/SISTEMA_ESCRIBANIA_DATOS/`:
+   ```
+   SISTEMA_ESCRIBANIA_DATOS/
+   ├── datos/
+   │   ├── config.json
+   │   ├── personas/per_xxxxxxxxxx.json
+   │   ├── inmuebles/inm_xxxxxxxxxx.json
+   │   ├── actas/2026/acta_2026_0120_xxxxxx.json
+   │   └── fotocopias/2026/fot_2026_xxxxxxxx.json
+   └── documentos/
+       └── 2026/
+           ├── Certificaciones/Libro_VIII/
+           ├── Libro/Libro_VIII/
+           ├── Contratos/Comodatos/
+           ├── Contratos/Viviendas/
+           ├── Contratos/Comerciales/
+           ├── Constancias_Tramite/
+           ├── Autorizaciones/
+           ├── Fotocopias/
+           └── Indices/
+   ```
+2. **Escritura atómica**: se escribe a un archivo `.tmp` único y luego se reemplaza con `os.replace()`. Google Drive nunca sube un archivo a medio escribir.
+3. **Sin caché en memoria desactualizada**: cada consulta lee el estado actual en disco. Apenas Drive baja un archivo nuevo desde otra PC, con hacer clic en **Actualizar** (o cambiar de pestaña) aparece al instante.
+4. **Correlativos calculados dinámicamente**: el próximo número de Acta y Foja se calcula escaneando los archivos reales del Libro actual, evitando superposiciones entre PCs.
+5. **Configuración de ruta por PC (`backend/local_settings.json`)**: este archivo no se sincroniza por Git ni por Drive; solo guarda dónde está montado Google Drive en *esa* computadora puntual.
+6. **Detección de conflictos**: `estado_sincronizacion()` detecta si Google Drive generó copias `*(1).json` y muestra un aviso en pantalla.
+
+---
+
+## 3. Roadmap sugerido para Fase 2 (Escrituras e IN.VI.CO.)
+
+Siguiendo la misma arquitectura:
+1. Nuevo modelo `ExpedienteEscritura` en `models/schemas.py` y métodos en `RepositorioNotarial`.
+2. Plantillas calibradas adicionales en `backend/templates/`:
+   - `certificado_catastro.docx` y `certificado_rpi.docx`
+   - `escritura_invico_cv_simple.docx`, `escritura_invico_cv_hipoteca.docx`, `escritura_invico_cancelacion.docx`
+   - `concuerda_testimonio.docx` y `minuta_rpi.docx`
+   - `nota_invico_firma.docx`, `nota_invico_devolucion.docx`, `nota_invico_cobro.docx`
+   - `indice_protocolo.docx` (ordenado alfabéticamente por otorgante)
+3. Nueva sección en el menú lateral: **Escrituras / INVICO** con tablero de estados (*Falta Adrema/Resolución* -> *Certificados pedidos* -> *Lista para firma* -> *Firmada* -> *Inscripta*).

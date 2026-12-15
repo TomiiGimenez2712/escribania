@@ -1,0 +1,65 @@
+# Sistema de Gestión Notarial — Escribanía López
+
+Sistema local, moderno y fácil de usar para agilizar el trabajo diario de la escribanía (**Santa Lucía, Departamento de Lavalle, Corrientes — Registro Notarial N° 478**), evitando errores de tipeo, carga repetida de datos y problemas de sincronización entre computadoras.
+
+## Qué resuelve (Fase 1 — Extraprotocolar y Contratos)
+
+1. **Un solo formulario -> todos los Word listos para imprimir**:
+   - **Formulario 08 y 04** (vendedor, comprador, ambos, vendedor y cónyuge, rubros en blanco por casillas + opción de **Constancia de Tenencia en Trámite**).
+   - **Contratos de Comodato** (modelo Estándar de la escribanía y modelo *La Única*) -> genera en simultáneo el **Contrato**, la **Hoja de Certificación A4** y el **Libro de Requerimientos**.
+   - **Contratos de Locación** (Vivienda según DNU 70/2023 y Comercial, con/sin garante, ajuste ICL/IPC, cálculo exacto de vencimiento y sellado DGR) -> genera **Contrato + Certificación + Libro**.
+   - **Cartillas de Policía / Ingreso Universitario-Terciario** (incluye soporte para menores de edad con autorización parental y acreditación del vínculo -> genera **Autorización + Certificación + Libro**).
+   - **Certificación de Fotocopias** en 20 segundos (hoja calibrada 22,5 × 17,5 cm).
+   - **Índice del Libro de Certificaciones** actualizado automáticamente en `.docx`.
+2. **Solución al Libro de Requerimientos A4 (1 pasada o 2 pasadas)**:
+   - Genera **Libro en 1 sola pasada** (cabecera + cuerpo + segunda página juntos en un único `.docx` calibrado) para dejar de pasar la hoja dos veces por la impresora.
+   - También incluye **Modo 2 pasadas sin pintar de blanco a mano**: el archivo *Pasada 1 (Solo Cuerpo)* ya oculta automáticamente la cabecera y el pie, y *Pasada 2* imprime cabecera y segunda página.
+3. **Sincronización segura con Google Drive en varias PCs** (oficina, casa y PC de ayuda):
+   - No guarda una base SQLite única en Drive (que suele corromperse si dos PCs la abren).
+   - Cada cliente, inmueble y acta se guarda como un archivo `.json` pequeño con escritura atómica dentro de la carpeta sincronizada de Google Drive (`SISTEMA_ESCRIBANIA_DATOS/`).
+   - Detecta automáticamente si Google Drive alguna vez creó una copia de conflicto `(1)`.
+4. **Cero errores repetitivos**:
+   - Corrigió errores heredados de plantillas viejas (como `"Sana Lucía"` -> `"Santa Lucía"`, `"uno por ciento (2%)"`, géneros cruzados y fechas de vencimiento mal calculadas).
+   - Autocalcula **CUIL** desde DNI + sexo, pasa números/fechas/montos a letras, concuerda automáticamente el género (`nacido/a`, `EL/LA COMODATARIO/A`, `comprendido/a`) y permite leer el **código de barras PDF417 del DNI argentino**.
+
+---
+
+## Instalación rápida (en cada PC)
+
+Requisitos: **Python 3.11+**, **Node.js 20+** (solo para compilar el frontend una vez) y **Microsoft Word** para imprimir.
+
+```powershell
+# 1. Crear entorno virtual e instalar dependencias del backend
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
+
+# 2. Compilar la interfaz web (solo la primera vez o cuando se actualiza el frontend)
+cd frontend
+npm install
+npm run build
+cd ..
+
+# 3. Iniciar el sistema (o hacer doble clic en INICIAR_SISTEMA.bat)
+.\INICIAR_SISTEMA.bat
+```
+
+Al ejecutar `INICIAR_SISTEMA.bat`, se abre automáticamente el navegador en `http://127.0.0.1:8000`.
+
+### Configurar Google Drive en otra PC (casa o PC de ayuda)
+1. Abrir el sistema -> ir a **Configuración**.
+2. En **Carpeta local sincronizada con Google Drive**, escribir la ruta de la carpeta compartida en esa PC (por ejemplo `G:\Mi unidad\Escribania\SISTEMA_ESCRIBANIA_DATOS`).
+3. Guardar. Esa ruta queda guardada solo en `backend/local_settings.json` (específico de cada PC) y todos los datos/documentos se sincronizan automáticamente por Drive.
+
+---
+
+## Tests automatizados
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -v
+```
+
+## Documentación adicional
+
+- [Guía de uso para la Escribana](docs/GUIA_USUARIO.md) (lenguaje simple, ideal para imprimir).
+- [Arquitectura y escalabilidad](docs/ARQUITECTURA.md) (diseño técnico, sincronización Drive y plan Fase 2 para Escrituras e IN.VI.CO.).
+- [Plantillas e impresión calibrada](docs/PLANTILLAS_E_IMPRESION.md) (cómo ajustar milímetros si cambia la impresora).

@@ -1,0 +1,66 @@
+# Guía Simple de Uso — Sistema de la Escribanía López
+
+Esta guía explica paso a paso cómo usar el sistema todos los días.
+
+---
+
+## 1. Cómo abrir el sistema
+
+1. Hacé doble clic en el ícono **`INICIAR_SISTEMA`** (tiene forma de ventana negra).
+2. Esperá 2 segundos: se va a abrir automáticamente el navegador con el sistema.
+3. **Importante:** dejá minimizada la ventana negra mientras trabajás. Cuando termines el día, simplemente cerrala.
+
+---
+
+## 2. Cómo hacer un trámite nuevo (en 3 pasos)
+
+En la pantalla de **Inicio**, hacé clic en el botón grande de lo que necesitás:
+- **Formulario 08 / 04**
+- **Contrato de Comodato**
+- **Contrato de Locación** (Vivienda o Comercial)
+- **Cartilla Policía / Ingreso**
+- **Certificar Fotocopias**
+
+### Paso 1: Revisar número de Acta y Foja
+El sistema ya te sugiere automáticamente el **próximo número de Acta**, el **Libro (`VIII`)**, la **fecha de hoy** y el **número de Foja de Actuación**. Si necesitás cambiar alguno, podés escribirlo encima.
+
+### Paso 2: Completar datos del trámite
+- En **Formulario 08**: elegí quién firma (*Solo Vendedor*, *Solo Comprador*, *Ambos* o *Vendedor y Cónyuge*). Los rubros en blanco ya se tildan solos, pero podés hacer clic en cualquier letra para cambiarlos. Si también necesitás **Formulario 04** o la **Constancia de Tenencia en Trámite**, simplemente tildá la casilla.
+- En **Comodato o Locación**: si es una propiedad habitual (por ejemplo de La Única, Cyntia o Raúl Piazza), elegila arriba en **"¿Es un inmueble frecuente?"** y se completan solos la dirección, el Adrema, los muebles y hasta el propietario. Además te muestra en verde la **fecha exacta de vencimiento** para evitar errores de cálculo.
+- En **Cartilla de Policía**: si es menor de edad, tildá **"El solicitante es menor de edad"** y aparecen los campos para madre/padre y el Acta de Nacimiento.
+
+### Paso 3: Cargar las personas que firman
+- Si la persona ya vino antes, escribila en el buscador **“Buscar cliente ya cargado”** y hacé clic en su nombre: se completa todo solo.
+- Si es nueva, completá Apellido, Nombre, DNI y Sexo: el **CUIL se calcula solo** y el sistema pone automáticamente todos los géneros (*nacido/nacida*, *soltero/soltera*, *EL/LA COMODATARIO/A*).
+- **Tip rápido:** si tenés el lector de código de barras (o escaneás el dorso del DNI), apretá **“Leer código DNI”** y carga casi todo sin tipear nada.
+
+Al terminar, apretá el botón verde **“Generar todos los documentos en Word”**.
+
+---
+
+## 3. Cómo imprimir en Word (y el Libro A4)
+
+En la pantalla de resultado vas a ver cada archivo con un botón azul **“Abrir en Word”**:
+1. **Hoja de Certificación (A4)**: se abre lista para imprimir en tu foja de actuación. (Ya dice *Santa Lucía* bien escrito!).
+2. **Libro de Requerimientos (A4)**:
+   - **Opción rápida (1 sola pasada):** abrí **`Libro de Requerimientos (1 sola pasada)`**. Ya tiene cabecera, cuerpo y segunda página juntos. *Consejo: la primera vez imprimilo en una hoja blanca común y ponela a trasluz sobre una hoja del Libro para verificar que calce perfecto.*
+   - **Opción tradicional mejorada (2 pasadas):** si preferís seguir imprimiendo en 2 pasadas, abrí primero **`Pasada 1: Solo Cuerpo`** (ya viene con la cabecera oculta automáticamente, **no tenés que pintar nada de blanco**) y luego **`Pasada 2: Cabecera y 2da Página`**.
+   - Cuando confirmes que la 1 sola pasada te resulta cómoda, podés ir a **Configuración** y dejar solo **“1 pasada”**.
+3. **Contrato / Constancia / Autorización**: si tildaste generarlo, también aparece ahí listo para abrir e imprimir.
+
+---
+
+## 4. Trabajo compartido con Google Drive (oficina, casa y ayuda)
+
+- Todos los clientes, inmuebles, actas y archivos Word se guardan directamente en tu carpeta de Google Drive.
+- Si alguien te cargó un contrato o cliente desde otra computadora, tocá el botón **“Actualizar”** (abajo a la izquierda, en el recuadro verde de **Google Drive listo**) para verlo al instante.
+- Con el botón **“Carpeta”** (al lado de *Actualizar*) abrís directamente en Windows todos los Word ordenados por año y tipo.
+
+---
+
+## 5. Índice del Libro automático
+
+Ya no hace falta armar el Índice del Libro a mano:
+1. Entrá a **Historial e Índice** en el menú de la izquierda.
+2. Tocá el botón verde **“Abrir Índice del Libro VIII en Word”**.
+3. Se abre en Word la tabla completa y ordenada por número de acta, lista para imprimir.
