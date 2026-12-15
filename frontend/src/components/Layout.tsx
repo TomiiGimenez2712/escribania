@@ -75,14 +75,21 @@ export const Layout: React.FC<LayoutProps> = ({
     <div className="flex min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
       {/* Barra lateral */}
       <aside className="flex w-72 shrink-0 flex-col border-r border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-        <div className="border-b border-slate-200 px-6 py-5 dark:border-slate-800">
-          <div className="text-xs font-bold uppercase tracking-wider text-notaria-500 dark:text-sky-400">
-            Registro Notarial N° 478
+        <div className="flex items-center gap-3 border-b border-slate-200 px-5 py-4 dark:border-slate-800">
+          <img
+            src="/logo_escribania.png"
+            alt="Logo Escribanía López"
+            className="h-12 w-12 shrink-0 rounded-xl shadow-sm"
+          />
+          <div>
+            <div className="text-[11px] font-bold uppercase tracking-wider text-notaria-500 dark:text-sky-400">
+              Registro Notarial N° 478
+            </div>
+            <h1 className="text-lg font-extrabold leading-tight text-notaria-800 dark:text-white">
+              Escribanía López
+            </h1>
+            <p className="text-xs text-slate-500 dark:text-slate-400">Santa Lucía, Corrientes</p>
           </div>
-          <h1 className="mt-1 text-xl font-extrabold text-notaria-800 dark:text-white">
-            Escribanía López
-          </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400">Santa Lucía, Corrientes</p>
         </div>
 
         <nav className="flex-1 space-y-1.5 p-4">

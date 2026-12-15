@@ -127,7 +127,7 @@ def main() -> None:
     try:
         import webview
 
-        icono_path = PROJECT_ROOT / "assets" / "escribania.ico"
+        icono_path = PROJECT_ROOT / "assets" / "icono_escribania_v2.ico"
         cache_dir = PROJECT_ROOT / "backend" / ".webview_cache"
         cache_dir.mkdir(parents=True, exist_ok=True)
 
