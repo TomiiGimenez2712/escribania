@@ -120,6 +120,65 @@ function calcularResumenAlquiler(
   }
 }
 
+function calcularResumenArrendamiento(
+  hectareas: number,
+  plazoAnios: number,
+  modalidadPrecio: 'pesos_anual' | 'pesos_mensual' | 'kg_novillo' | 'litros_gasoil',
+  montoPesos: number,
+  ajusteIndice: string,
+  porcentajeFijo: number,
+  cantidadUnidad: number,
+  precioRefUnidad: number,
+) {
+  const anios = Math.max(1, Number(plazoAnios) || 1)
+  const meses = anios * 12
+  const has = Number(hectareas) || 0
+
+  if (modalidadPrecio === 'pesos_anual') {
+    const canonAnual = Number(montoPesos) || 0
+    if (ajusteIndice === 'PORCENTAJE_FIJO' && porcentajeFijo > 0) {
+      let total = 0
+      let actual = canonAnual
+      const factor = 1 + porcentajeFijo / 100
+      const tramos: string[] = []
+      for (let i = 1; i <= anios; i++) {
+        const mRed = Math.round(actual * 100) / 100
+        total = Math.round((total + mRed) * 100) / 100
+        tramos.push(`Año ${i}: ${formatearPesosAR(mRed)}`)
+        actual *= factor
+      }
+      return {
+        totalContrato: total,
+        retencionDgr: Math.round(total * 0.01 * 100) / 100,
+        tramos,
+      }
+    }
+    const total = Math.round(canonAnual * anios * 100) / 100
+    return {
+      totalContrato: total,
+      retencionDgr: Math.round(total * 0.01 * 100) / 100,
+      tramos: [] as string[],
+    }
+  }
+
+  if (modalidadPrecio === 'pesos_mensual') {
+    const total = Math.round((Number(montoPesos) || 0) * meses * 100) / 100
+    return { totalContrato: total, retencionDgr: Math.round(total * 0.01 * 100) / 100, tramos: [] as string[] }
+  }
+
+  if (modalidadPrecio === 'kg_novillo') {
+    const total = Math.round(has * (Number(cantidadUnidad) || 0) * (Number(precioRefUnidad) || 0) * meses * 100) / 100
+    return { totalContrato: total, retencionDgr: Math.round(total * 0.01 * 100) / 100, tramos: [] as string[] }
+  }
+
+  if (modalidadPrecio === 'litros_gasoil') {
+    const total = Math.round(has * (Number(cantidadUnidad) || 0) * (Number(precioRefUnidad) || 0) * anios * 100) / 100
+    return { totalContrato: total, retencionDgr: Math.round(total * 0.01 * 100) / 100, tramos: [] as string[] }
+  }
+
+  return { totalContrato: 0, retencionDgr: 0, tramos: [] as string[] }
+}
+
 function calcularVencimientoPreview(inicioISO: string, meses: number): string {
   if (!inicioISO || !meses) return ''
   const [y, m, d] = inicioISO.split('-').map(Number)
@@ -153,6 +212,9 @@ function crearComparecientesIniciales(tipo: TipoActa, varianteF08: VarianteF08 =
   if (tipo === 'comodato') return [vacio('COMODANTE'), vacio('COMODATARIO')]
   if (tipo === 'locacion_vivienda' || tipo === 'locacion_comercial') {
     return [vacio('LOCADOR'), vacio('LOCATARIO')]
+  }
+  if (tipo === 'arrendamiento_rural') {
+    return [vacio('ARRENDADOR'), vacio('ARRENDATARIO')]
   }
   if (tipo === 'cartilla_ingreso') {
     if (esMenor) return [vacio('AUTORIZANTE'), vacio('SOLICITANTE', true)]
@@ -223,6 +285,38 @@ export const NuevaActa: React.FC<NuevaActaProps> = ({
   const [selladoEditadoManual, setSelladoEditadoManual] = useState(false)
   const [selladoYaPagado, setSelladoYaPagado] = useState(false)
   const [enVentaClausula, setEnVentaClausula] = useState(false)
+
+  // Estado Arrendamiento Rural (Ley 13.246)
+  const [arrTipoExplotacion, setArrTipoExplotacion] = useState<'horticola' | 'ganadera' | 'mixta'>('horticola')
+  const [arrUbicacionCampo, setArrUbicacionCampo] = useState(
+    'Paraje San José, Primera Sección del Departamento de Lavalle, Provincia de Corrientes',
+  )
+  const [arrMensuraParcela, setArrMensuraParcela] = useState('')
+  const [arrHectareas, setArrHectareas] = useState<number>(2)
+  const [arrSuperficieTexto, setArrSuperficieTexto] = useState('')
+  const [arrLinderos, setArrLinderos] = useState('')
+  const [arrAdrema, setArrAdrema] = useState('')
+  const [arrDestinoDetalle, setArrDestinoDetalle] = useState('')
+  const [arrPlazoAnios, setArrPlazoAnios] = useState<number>(3)
+  const [arrFechaInicio, setArrFechaInicio] = useState<string>(hoyISO())
+  const [arrModalidadPrecio, setArrModalidadPrecio] = useState<
+    'pesos_anual' | 'pesos_mensual' | 'kg_novillo' | 'litros_gasoil'
+  >('pesos_anual')
+  const [arrMontoPesos, setArrMontoPesos] = useState<number>(1000000)
+  const [arrMesPagoAnual, setArrMesPagoAnual] = useState('')
+  const [arrAjusteIndice, setArrAjusteIndice] = useState('IPC')
+  const [arrPorcentajeFijo, setArrPorcentajeFijo] = useState<number>(15)
+  const [arrAjusteCadaMeses, setArrAjusteCadaMeses] = useState<number>(12)
+  const [arrCantidadUnidad, setArrCantidadUnidad] = useState<number>(1)
+  const [arrPrecioRefUnidad, setArrPrecioRefUnidad] = useState<number>(2500)
+  const [arrProductoRef, setArrProductoRef] = useState('SHELL V-POWER DIESEL')
+  const [arrAbonaPrimerPeriodo, setArrAbonaPrimerPeriodo] = useState(true)
+  const [arrPermitePerforaciones, setArrPermitePerforaciones] = useState(true)
+  const [arrIncluyeBajadaLuz, setArrIncluyeBajadaLuz] = useState(true)
+  const [arrClausulaExtra, setArrClausulaExtra] = useState('')
+  const [arrSelladoDgr, setArrSelladoDgr] = useState<number>(30000)
+  const [arrSelladoManual, setArrSelladoManual] = useState(false)
+  const [arrSelladoYaPagado, setArrSelladoYaPagado] = useState(false)
 
   // Estado Cartilla
   const [institucion, setInstitucion] = useState('cabo de Policía de la Provincia de Corrientes')
@@ -302,6 +396,37 @@ export const NuevaActa: React.FC<NuevaActaProps> = ({
         setSelladoEditadoManual(Boolean(c.sellado_dgr_monto))
         setSelladoYaPagado(c.sellado_ya_pagado)
         setEnVentaClausula(c.en_venta_clausula)
+      }
+      if (actaEditando.datos_arrendamiento) {
+        const ar = actaEditando.datos_arrendamiento
+        setGenerarContratoDocx(ar.generar_contrato_docx)
+        setNoEsDeAutoria(ar.no_es_de_autoria)
+        setArrTipoExplotacion(ar.tipo_explotacion)
+        setArrUbicacionCampo(ar.ubicacion_campo)
+        setArrMensuraParcela(ar.mensura_parcela || '')
+        setArrHectareas(ar.hectareas)
+        setArrSuperficieTexto(ar.superficie_texto || '')
+        setArrLinderos(ar.linderos || '')
+        setArrAdrema(ar.adrema || '')
+        setArrDestinoDetalle(ar.destino_detalle || '')
+        setArrPlazoAnios(ar.plazo_anios)
+        setArrFechaInicio(ar.fecha_inicio)
+        setArrModalidadPrecio(ar.modalidad_precio)
+        setArrMontoPesos(ar.monto_pesos || 1000000)
+        setArrMesPagoAnual(ar.mes_pago_anual || '')
+        setArrAjusteIndice(ar.ajuste_indice || 'IPC')
+        setArrPorcentajeFijo(ar.porcentaje_aumento_fijo || 15)
+        setArrAjusteCadaMeses(ar.ajuste_cada_meses || 12)
+        setArrCantidadUnidad(ar.cantidad_unidad || 1)
+        setArrPrecioRefUnidad(ar.precio_referencia_unidad || 0)
+        setArrProductoRef(ar.producto_referencia || 'SHELL V-POWER DIESEL')
+        setArrAbonaPrimerPeriodo(ar.abona_primer_periodo_en_acto)
+        setArrPermitePerforaciones(ar.permite_perforaciones_tendaleros)
+        setArrIncluyeBajadaLuz(ar.incluye_bajada_luz)
+        setArrClausulaExtra(ar.clausula_extra || '')
+        setArrSelladoDgr(ar.sellado_dgr_monto || 0)
+        setArrSelladoManual(Boolean(ar.sellado_dgr_monto))
+        setArrSelladoYaPagado(ar.sellado_ya_pagado)
       }
       if (actaEditando.datos_cartilla) {
         const dc = actaEditando.datos_cartilla
@@ -435,6 +560,41 @@ export const NuevaActa: React.FC<NuevaActaProps> = ({
     }
   }, [resumenAlquiler.retencionDgr, selladoEditadoManual, tipo])
 
+  const arrVencimientoTexto = useMemo(
+    () => calcularVencimientoPreview(arrFechaInicio, arrPlazoAnios * 12),
+    [arrFechaInicio, arrPlazoAnios],
+  )
+
+  const resumenArrendamiento = useMemo(
+    () =>
+      calcularResumenArrendamiento(
+        arrHectareas,
+        arrPlazoAnios,
+        arrModalidadPrecio,
+        arrMontoPesos,
+        arrAjusteIndice,
+        arrPorcentajeFijo,
+        arrCantidadUnidad,
+        arrPrecioRefUnidad,
+      ),
+    [
+      arrHectareas,
+      arrPlazoAnios,
+      arrModalidadPrecio,
+      arrMontoPesos,
+      arrAjusteIndice,
+      arrPorcentajeFijo,
+      arrCantidadUnidad,
+      arrPrecioRefUnidad,
+    ],
+  )
+
+  useEffect(() => {
+    if (!arrSelladoManual && tipo === 'arrendamiento_rural') {
+      setArrSelladoDgr(resumenArrendamiento.retencionDgr)
+    }
+  }, [resumenArrendamiento.retencionDgr, arrSelladoManual, tipo])
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError(null)
@@ -505,6 +665,42 @@ export const NuevaActa: React.FC<NuevaActaProps> = ({
           servicios_a_cargo:
             'Aguas de Corrientes S.A., energía eléctrica (D.P.E.C.) y cualquier otro servicio que solicite voluntariamente',
           en_venta_clausula: enVentaClausula,
+        }
+      } else if (tipo === 'arrendamiento_rural') {
+        const esPesos = arrModalidadPrecio === 'pesos_anual' || arrModalidadPrecio === 'pesos_mensual'
+        payload.datos_arrendamiento = {
+          generar_contrato_docx: generarContratoDocx && !noEsDeAutoria,
+          no_es_de_autoria: noEsDeAutoria,
+          tipo_explotacion: arrTipoExplotacion,
+          ubicacion_campo: arrUbicacionCampo.trim(),
+          mensura_parcela: arrMensuraParcela.trim() || null,
+          hectareas: Number(arrHectareas),
+          superficie_texto: arrSuperficieTexto.trim() || null,
+          linderos: arrLinderos.trim() || null,
+          adrema: arrAdrema.trim() || null,
+          destino_detalle: arrDestinoDetalle.trim() || null,
+          plazo_anios: Number(arrPlazoAnios),
+          fecha_inicio: arrFechaInicio,
+          modalidad_precio: arrModalidadPrecio,
+          monto_pesos: esPesos ? Number(arrMontoPesos) : null,
+          mes_pago_anual: arrModalidadPrecio === 'pesos_anual' ? arrMesPagoAnual.trim() || null : null,
+          ajuste_indice: arrAjusteIndice,
+          porcentaje_aumento_fijo:
+            esPesos && arrAjusteIndice === 'PORCENTAJE_FIJO' ? Number(arrPorcentajeFijo) : null,
+          ajuste_cada_meses: Number(arrAjusteCadaMeses),
+          cantidad_unidad: !esPesos ? Number(arrCantidadUnidad) : null,
+          precio_referencia_unidad: !esPesos && arrPrecioRefUnidad > 0 ? Number(arrPrecioRefUnidad) : null,
+          producto_referencia: arrModalidadPrecio === 'litros_gasoil' ? arrProductoRef.trim() || null : null,
+          abona_primer_periodo_en_acto: arrAbonaPrimerPeriodo,
+          permite_perforaciones_tendaleros: arrPermitePerforaciones,
+          incluye_bajada_luz: arrIncluyeBajadaLuz,
+          clausula_extra: arrClausulaExtra.trim() || null,
+          sellado_dgr_monto: arrSelladoManual
+            ? Number(arrSelladoDgr)
+            : resumenArrendamiento.retencionDgr > 0
+              ? resumenArrendamiento.retencionDgr
+              : null,
+          sellado_ya_pagado: arrSelladoYaPagado,
         }
       } else if (tipo === 'cartilla_ingreso') {
         payload.datos_cartilla = {
@@ -655,13 +851,14 @@ export const NuevaActa: React.FC<NuevaActaProps> = ({
         <div className="mb-3 text-sm font-bold uppercase tracking-wider text-notaria-600 dark:text-sky-400">
           Paso 1 · Elegí el tipo de trámite y verificá la numeración
         </div>
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-7">
           {(
             [
               ['formulario_08', 'Form. 08 / 04'],
               ['comodato', 'Comodato'],
               ['locacion_vivienda', 'Loc. Vivienda'],
               ['locacion_comercial', 'Loc. Comercial'],
+              ['arrendamiento_rural', 'Arrendamiento'],
               ['cartilla_ingreso', 'Cartilla Policía'],
               ['autorizacion', 'Autoriz. / Otro'],
             ] as [TipoActa, string][]
@@ -1184,7 +1381,7 @@ export const NuevaActa: React.FC<NuevaActaProps> = ({
                         setSelladoEditadoManual(true)
                         setSelladoDgr(Number(e.target.value))
                       }}
-                      className="input-campo font-bold text-emerald-800"
+                      className="input-campo font-bold text-emerald-800 dark:text-emerald-300"
                     />
                   </div>
                 </div>
@@ -1248,7 +1445,7 @@ export const NuevaActa: React.FC<NuevaActaProps> = ({
 
             <div className="flex flex-wrap gap-5">
               {tipo === 'comodato' && (
-                <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-slate-700">
+                <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-300">
                   <input
                     type="checkbox"
                     checked={pintadoANuevo}
@@ -1260,7 +1457,7 @@ export const NuevaActa: React.FC<NuevaActaProps> = ({
               )}
               {tipo !== 'comodato' && (
                 <>
-                  <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-slate-700">
+                  <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-300">
                     <input
                       type="checkbox"
                       checked={selladoYaPagado}
@@ -1269,7 +1466,7 @@ export const NuevaActa: React.FC<NuevaActaProps> = ({
                     />
                     Impuesto de sellos: se adjunta comprobante de pago
                   </label>
-                  <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-slate-700">
+                  <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-300">
                     <input
                       type="checkbox"
                       checked={enVentaClausula}
@@ -1280,6 +1477,505 @@ export const NuevaActa: React.FC<NuevaActaProps> = ({
                   </label>
                 </>
               )}
+            </div>
+          </div>
+        )}
+
+        {tipo === 'arrendamiento_rural' && (
+          <div className="space-y-5">
+            {/* Modo de documentos */}
+            <div>
+              <label className="etiqueta-campo">¿Qué documentos querés generar para este arrendamiento?</label>
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setGenerarContratoDocx(true)
+                    setNoEsDeAutoria(false)
+                  }}
+                  className={`rounded-xl border-2 p-3.5 text-left transition ${
+                    generarContratoDocx && !noEsDeAutoria
+                      ? 'border-notaria-600 bg-notaria-50 dark:border-sky-500 dark:bg-sky-950/40'
+                      : 'border-slate-200 bg-white hover:border-notaria-300 dark:border-slate-700 dark:bg-slate-800 dark:hover:border-sky-600'
+                  }`}
+                >
+                  <div className="font-bold text-slate-900 dark:text-white">Contrato + Certificación + Libro</div>
+                  <div className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
+                    Redacta el Contrato de Arrendamiento Rural (Ley 13.246) completo en Word + Certificación + Libro.
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setGenerarContratoDocx(false)
+                    setNoEsDeAutoria(true)
+                  }}
+                  className={`rounded-xl border-2 p-3.5 text-left transition ${
+                    noEsDeAutoria
+                      ? 'border-notaria-600 bg-notaria-50 dark:border-sky-500 dark:bg-sky-950/40'
+                      : 'border-slate-200 bg-white hover:border-notaria-300 dark:border-slate-700 dark:bg-slate-800 dark:hover:border-sky-600'
+                  }`}
+                >
+                  <div className="font-bold text-slate-900 dark:text-white">Lo trajeron hecho (no es de autoría)</div>
+                  <div className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
+                    Genera solo Certificación + Libro con la aclaración de que no es de autoría de la escribana.
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setGenerarContratoDocx(false)
+                    setNoEsDeAutoria(false)
+                  }}
+                  className={`rounded-xl border-2 p-3.5 text-left transition ${
+                    !generarContratoDocx && !noEsDeAutoria
+                      ? 'border-notaria-600 bg-notaria-50 dark:border-sky-500 dark:bg-sky-950/40'
+                      : 'border-slate-200 bg-white hover:border-notaria-300 dark:border-slate-700 dark:bg-slate-800 dark:hover:border-sky-600'
+                  }`}
+                >
+                  <div className="font-bold text-slate-900 dark:text-white">Solo Certificación + Libro</div>
+                  <div className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
+                    Si ya tenés el contrato impreso y solo necesitás la certificación de firmas y el libro.
+                  </div>
+                </button>
+              </div>
+            </div>
+
+            {/* Tipo de explotación */}
+            <div>
+              <label className="etiqueta-campo">Tipo de explotación rural (ajusta cláusulas de mejoras, mora y personal)</label>
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                {(
+                  [
+                    ['horticola', 'Hortícola / Agrícola', 'Cultivos bajo cobertura, tendaleros, perforaciones, bajada de luz.'],
+                    ['ganadera', 'Ganadera (Bovinos)', 'Cría / recría, alambrados, mejoras retirables, OSPRERA / RENATRE.'],
+                    ['mixta', 'Agropecuaria Mixta', 'Explotación agrícola, hortícola y/o ganadera combinada.'],
+                  ] as ['horticola' | 'ganadera' | 'mixta', string, string][]
+                ).map(([val, tit, desc]) => (
+                  <button
+                    key={val}
+                    type="button"
+                    onClick={() => {
+                      setArrTipoExplotacion(val)
+                      setArrPermitePerforaciones(val !== 'ganadera')
+                    }}
+                    className={`rounded-xl border-2 p-3.5 text-left transition ${
+                      arrTipoExplotacion === val
+                        ? 'border-emerald-600 bg-emerald-50 dark:border-emerald-500 dark:bg-emerald-950/40'
+                        : 'border-slate-200 bg-white hover:border-emerald-300 dark:border-slate-700 dark:bg-slate-800 dark:hover:border-emerald-600'
+                    }`}
+                  >
+                    <div className="font-bold text-slate-900 dark:text-white">{tit}</div>
+                    <div className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">{desc}</div>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Datos del predio rural */}
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+              <div className="md:col-span-2">
+                <label className="etiqueta-campo">Ubicación / Paraje del campo *</label>
+                <input
+                  type="text"
+                  required
+                  value={arrUbicacionCampo}
+                  onChange={(e) => setArrUbicacionCampo(e.target.value)}
+                  placeholder="Ej: Paraje San José, Primera Sección del Departamento de Lavalle, Provincia de Corrientes"
+                  className="input-campo"
+                />
+              </div>
+              <div>
+                <label className="etiqueta-campo">Adrema (opcional)</label>
+                <input
+                  type="text"
+                  value={arrAdrema}
+                  onChange={(e) => setArrAdrema(e.target.value)}
+                  placeholder="Ej: L1-1184-3"
+                  className="input-campo"
+                />
+              </div>
+
+              <div>
+                <label className="etiqueta-campo">Superficie (Hectáreas) *</label>
+                <input
+                  type="number"
+                  required
+                  min={0.1}
+                  step="0.01"
+                  value={arrHectareas}
+                  onChange={(e) => setArrHectareas(Number(e.target.value))}
+                  className="input-campo font-bold"
+                />
+              </div>
+              <div>
+                <label className="etiqueta-campo">Fecha de inicio *</label>
+                <input
+                  type="date"
+                  required
+                  value={arrFechaInicio}
+                  onChange={(e) => setArrFechaInicio(e.target.value)}
+                  className="input-campo"
+                />
+              </div>
+              <div>
+                <label className="etiqueta-campo">Plazo (en años — Ley 13.246) *</label>
+                <input
+                  type="number"
+                  required
+                  min={1}
+                  max={30}
+                  value={arrPlazoAnios}
+                  onChange={(e) => setArrPlazoAnios(Number(e.target.value))}
+                  className="input-campo font-bold"
+                />
+                {arrVencimientoTexto && (
+                  <p className="mt-1 text-xs font-bold text-emerald-700 dark:text-emerald-400">
+                    Vence automáticamente el {arrVencimientoTexto} ({arrPlazoAnios * 12} meses)
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label className="etiqueta-campo">Mensura / Parcela (opcional)</label>
+                <input
+                  type="text"
+                  value={arrMensuraParcela}
+                  onChange={(e) => setArrMensuraParcela(e.target.value)}
+                  placeholder="Ej: Duplicado de Mensura N° 4.229-H, Parcela D"
+                  className="input-campo"
+                />
+              </div>
+              <div>
+                <label className="etiqueta-campo">Superficie exacta en texto (opcional)</label>
+                <input
+                  type="text"
+                  value={arrSuperficieTexto}
+                  onChange={(e) => setArrSuperficieTexto(e.target.value)}
+                  placeholder="Solo si tiene áreas/centiáreas o 2 fracciones"
+                  className="input-campo"
+                />
+              </div>
+              <div>
+                <label className="etiqueta-campo">Destino específico (opcional)</label>
+                <input
+                  type="text"
+                  value={arrDestinoDetalle}
+                  onChange={(e) => setArrDestinoDetalle(e.target.value)}
+                  placeholder="Si se deja vacío se arma según tipo de explotación"
+                  className="input-campo"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="etiqueta-campo">Linderos (Norte, Sur, Este, Oeste — opcional)</label>
+              <input
+                type="text"
+                value={arrLinderos}
+                onChange={(e) => setArrLinderos(e.target.value)}
+                placeholder="Ej: Al Norte con..., al Sur con..., al Este con..., al Oeste con..."
+                className="input-campo"
+              />
+            </div>
+
+            {/* Precio del arrendamiento + Retención DGR 1% */}
+            <div className="space-y-4 rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 dark:border-emerald-900 dark:bg-emerald-950/30">
+              <div>
+                <label className="etiqueta-campo text-emerald-900 dark:text-emerald-300">
+                  Modalidad de precio del arrendamiento
+                </label>
+                <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+                  {(
+                    [
+                      ['pesos_anual', 'Pesos por año'],
+                      ['pesos_mensual', 'Pesos por mes'],
+                      ['kg_novillo', 'Kg Novillo / ha / mes'],
+                      ['litros_gasoil', 'Litros Gasoil / ha / año'],
+                    ] as ['pesos_anual' | 'pesos_mensual' | 'kg_novillo' | 'litros_gasoil', string][]
+                  ).map(([mod, lbl]) => (
+                    <button
+                      key={mod}
+                      type="button"
+                      onClick={() => {
+                        setArrModalidadPrecio(mod)
+                        if (mod === 'kg_novillo' && arrCantidadUnidad > 20) setArrCantidadUnidad(1)
+                        if (mod === 'litros_gasoil' && arrCantidadUnidad < 50) setArrCantidadUnidad(1000)
+                      }}
+                      className={`rounded-xl border-2 px-3 py-2.5 text-sm font-bold transition ${
+                        arrModalidadPrecio === mod
+                          ? 'border-emerald-600 bg-emerald-600 text-white dark:border-emerald-500 dark:bg-emerald-600'
+                          : 'border-slate-200 bg-white text-slate-700 hover:border-emerald-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                      }`}
+                    >
+                      {lbl}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {(arrModalidadPrecio === 'pesos_anual' || arrModalidadPrecio === 'pesos_mensual') && (
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
+                  <div>
+                    <label className="etiqueta-campo">
+                      {arrModalidadPrecio === 'pesos_anual' ? 'Monto anual inicial ($) *' : 'Monto mensual inicial ($) *'}
+                    </label>
+                    <input
+                      type="number"
+                      required
+                      min={1}
+                      value={arrMontoPesos}
+                      onChange={(e) => setArrMontoPesos(Number(e.target.value))}
+                      className="input-campo font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="etiqueta-campo">Ajuste de precio</label>
+                    <select
+                      value={arrAjusteIndice}
+                      onChange={(e) => setArrAjusteIndice(e.target.value)}
+                      className="input-campo"
+                    >
+                      <option value="IPC">IPC (Inflación INDEC)</option>
+                      <option value="ICL">ICL (Índice BCRA)</option>
+                      <option value="PORCENTAJE_FIJO">Porcentaje fijo anual</option>
+                      <option value="SIN_AUMENTO">Sin aumento (precio fijo)</option>
+                    </select>
+                  </div>
+
+                  {arrAjusteIndice === 'PORCENTAJE_FIJO' && (
+                    <div>
+                      <label className="etiqueta-campo">Porcentaje de aumento (%) *</label>
+                      <input
+                        type="number"
+                        required
+                        min={0.1}
+                        max={500}
+                        step="0.5"
+                        value={arrPorcentajeFijo}
+                        onChange={(e) => setArrPorcentajeFijo(Number(e.target.value))}
+                        className="input-campo font-bold"
+                      />
+                    </div>
+                  )}
+
+                  {arrModalidadPrecio === 'pesos_anual' ? (
+                    <div>
+                      <label className="etiqueta-campo">Mes de pago anual (opcional)</label>
+                      <input
+                        type="text"
+                        value={arrMesPagoAnual}
+                        onChange={(e) => setArrMesPagoAnual(e.target.value)}
+                        placeholder="Ej: MARZO, NOVIEMBRE"
+                        className="input-campo uppercase"
+                      />
+                    </div>
+                  ) : (
+                    arrAjusteIndice !== 'SIN_AUMENTO' && (
+                      <div>
+                        <label className="etiqueta-campo">Ajuste cada (meses)</label>
+                        <select
+                          value={arrAjusteCadaMeses}
+                          onChange={(e) => setArrAjusteCadaMeses(Number(e.target.value))}
+                          className="input-campo"
+                        >
+                          <option value={3}>Cada 3 meses</option>
+                          <option value={6}>Cada 6 meses</option>
+                          <option value={12}>Cada 12 meses (Anual)</option>
+                        </select>
+                      </div>
+                    )
+                  )}
+
+                  <div>
+                    <label className="etiqueta-campo flex items-center justify-between">
+                      <span>Retención D.G.R. (1%)</span>
+                      {arrSelladoManual && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setArrSelladoManual(false)
+                            setArrSelladoDgr(resumenArrendamiento.retencionDgr)
+                          }}
+                          className="text-xs font-bold text-notaria-600 hover:underline dark:text-sky-400"
+                        >
+                          Recalcular 1%
+                        </button>
+                      )}
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      step="0.01"
+                      value={arrSelladoDgr}
+                      onChange={(e) => {
+                        setArrSelladoManual(true)
+                        setArrSelladoDgr(Number(e.target.value))
+                      }}
+                      className="input-campo font-bold text-emerald-800 dark:text-emerald-300"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {(arrModalidadPrecio === 'kg_novillo' || arrModalidadPrecio === 'litros_gasoil') && (
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
+                  <div>
+                    <label className="etiqueta-campo">
+                      {arrModalidadPrecio === 'kg_novillo'
+                        ? 'Kg de novillo por ha / mes *'
+                        : 'Litros de gasoil por ha / año *'}
+                    </label>
+                    <input
+                      type="number"
+                      required
+                      min={0.1}
+                      step="0.1"
+                      value={arrCantidadUnidad}
+                      onChange={(e) => setArrCantidadUnidad(Number(e.target.value))}
+                      className="input-campo font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="etiqueta-campo">
+                      {arrModalidadPrecio === 'kg_novillo'
+                        ? 'Precio ref. kg novillo ($ — para sellado)'
+                        : 'Precio ref. litro gasoil ($ — para sellado)'}
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      step="0.01"
+                      value={arrPrecioRefUnidad}
+                      onChange={(e) => setArrPrecioRefUnidad(Number(e.target.value))}
+                      placeholder="Ej: 2500"
+                      className="input-campo font-bold"
+                    />
+                  </div>
+                  {arrModalidadPrecio === 'litros_gasoil' && (
+                    <div>
+                      <label className="etiqueta-campo">Combustible de referencia</label>
+                      <input
+                        type="text"
+                        value={arrProductoRef}
+                        onChange={(e) => setArrProductoRef(e.target.value)}
+                        placeholder="SHELL V-POWER DIESEL"
+                        className="input-campo"
+                      />
+                    </div>
+                  )}
+                  <div>
+                    <label className="etiqueta-campo flex items-center justify-between">
+                      <span>Retención D.G.R. (1%)</span>
+                      {arrSelladoManual && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setArrSelladoManual(false)
+                            setArrSelladoDgr(resumenArrendamiento.retencionDgr)
+                          }}
+                          className="text-xs font-bold text-notaria-600 hover:underline dark:text-sky-400"
+                        >
+                          Recalcular 1%
+                        </button>
+                      )}
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      step="0.01"
+                      value={arrSelladoDgr}
+                      onChange={(e) => {
+                        setArrSelladoManual(true)
+                        setArrSelladoDgr(Number(e.target.value))
+                      }}
+                      className="input-campo font-bold text-emerald-800 dark:text-emerald-300"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {/* Resumen en vivo de total y 1% DGR */}
+              <div className="rounded-xl border border-emerald-200 bg-white p-3.5 text-sm dark:border-slate-700 dark:bg-slate-900">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-slate-700 dark:text-slate-300">
+                    Monto total estimado del contrato:{' '}
+                    <strong className="text-slate-900 dark:text-white">
+                      {formatearPesosAR(resumenArrendamiento.totalContrato)}
+                    </strong>
+                  </span>
+                  <span className="rounded-lg bg-emerald-100 px-3 py-1 font-bold text-emerald-900 dark:bg-emerald-900/60 dark:text-emerald-300">
+                    Retención D.G.R. automática (1%): {formatearPesosAR(resumenArrendamiento.retencionDgr)}
+                  </span>
+                </div>
+                {resumenArrendamiento.tramos.length > 0 && (
+                  <div className="mt-2.5 flex flex-wrap gap-2 border-t border-slate-100 pt-2 dark:border-slate-800">
+                    {resumenArrendamiento.tramos.map((t, i) => (
+                      <span
+                        key={i}
+                        className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                      >
+                        {t}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Opciones específicas del contrato rural */}
+            <div className="flex flex-wrap gap-5">
+              <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-300">
+                <input
+                  type="checkbox"
+                  checked={arrAbonaPrimerPeriodo}
+                  onChange={(e) => setArrAbonaPrimerPeriodo(e.target.checked)}
+                  className="h-4 w-4 rounded"
+                />
+                Abona el primer período en este acto (sirve de recibo)
+              </label>
+              {arrTipoExplotacion !== 'ganadera' && (
+                <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-300">
+                  <input
+                    type="checkbox"
+                    checked={arrPermitePerforaciones}
+                    onChange={(e) => setArrPermitePerforaciones(e.target.checked)}
+                    className="h-4 w-4 rounded"
+                  />
+                  Autoriza perforaciones de agua y tendaleros plásticos
+                </label>
+              )}
+              <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-300">
+                <input
+                  type="checkbox"
+                  checked={arrIncluyeBajadaLuz}
+                  onChange={(e) => setArrIncluyeBajadaLuz(e.target.checked)}
+                  className="h-4 w-4 rounded"
+                />
+                Bajada de medidor de luz (D.P.E.C.) a cargo del arrendatario
+              </label>
+              <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-300">
+                <input
+                  type="checkbox"
+                  checked={arrSelladoYaPagado}
+                  onChange={(e) => setArrSelladoYaPagado(e.target.checked)}
+                  className="h-4 w-4 rounded"
+                />
+                Impuesto de sellos: se adjunta comprobante de pago
+              </label>
+            </div>
+
+            <div>
+              <label className="etiqueta-campo">Cláusula adicional opcional (ej. préstamo de electrobomba o mejoras especiales)</label>
+              <textarea
+                rows={2}
+                value={arrClausulaExtra}
+                onChange={(e) => setArrClausulaExtra(e.target.value)}
+                placeholder="Ej: La parte arrendadora facilita una electrobomba sumergible que deberá devolverse en funcionamiento..."
+                className="input-campo"
+              />
             </div>
           </div>
         )}
@@ -1392,7 +2088,7 @@ export const NuevaActa: React.FC<NuevaActaProps> = ({
                 className="input-campo"
               />
             </div>
-            <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-slate-700">
+            <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-300">
               <input
                 type="checkbox"
                 checked={blancosOtro}

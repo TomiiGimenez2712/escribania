@@ -5,6 +5,7 @@ export type TipoActa =
   | 'comodato'
   | 'locacion_vivienda'
   | 'locacion_comercial'
+  | 'arrendamiento_rural'
   | 'cartilla_ingreso'
   | 'autorizacion'
   | 'boleto_otro'
@@ -123,6 +124,37 @@ export interface DatosContrato {
   en_venta_clausula: boolean
 }
 
+export interface DatosArrendamiento {
+  generar_contrato_docx: boolean
+  no_es_de_autoria: boolean
+  tipo_explotacion: 'horticola' | 'ganadera' | 'mixta'
+  ubicacion_campo: string
+  mensura_parcela?: string | null
+  hectareas: number
+  superficie_texto?: string | null
+  linderos?: string | null
+  adrema?: string | null
+  destino_detalle?: string | null
+  plazo_anios: number
+  fecha_inicio: string
+  fecha_fin?: string | null
+  modalidad_precio: 'pesos_anual' | 'pesos_mensual' | 'kg_novillo' | 'litros_gasoil'
+  monto_pesos?: number | null
+  mes_pago_anual?: string | null
+  ajuste_indice: string
+  porcentaje_aumento_fijo?: number | null
+  ajuste_cada_meses: number
+  cantidad_unidad?: number | null
+  precio_referencia_unidad?: number | null
+  producto_referencia?: string | null
+  abona_primer_periodo_en_acto: boolean
+  permite_perforaciones_tendaleros: boolean
+  incluye_bajada_luz: boolean
+  clausula_extra?: string | null
+  sellado_dgr_monto?: number | null
+  sellado_ya_pagado: boolean
+}
+
 export interface DatosCartilla {
   institucion: string
   promocion_texto: string
@@ -158,6 +190,7 @@ export interface ActaCreate {
   comparecientes: ComparecienteActa[]
   datos_f08?: DatosFormulario08 | null
   datos_contrato?: DatosContrato | null
+  datos_arrendamiento?: DatosArrendamiento | null
   datos_cartilla?: DatosCartilla | null
   datos_otro?: DatosAutorizacionOtro | null
   observaciones_adicionales?: string | null

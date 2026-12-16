@@ -9,6 +9,7 @@ import {
   FileText,
   ExternalLink,
   BookOpen,
+  Sprout,
 } from 'lucide-react'
 import type { Acta, CorrelativoSugerido, TipoActa } from '../types'
 import type { Seccion } from '../components/Layout'
@@ -50,6 +51,13 @@ const ACCESOS: {
     descripcion: 'Vivienda DNU 70/2023 o Comercial, con/sin garante y sellado.',
     icono: FileSignature,
     color: 'from-indigo-600 to-indigo-700',
+  },
+  {
+    tipo: 'arrendamiento_rural',
+    titulo: 'Arrendamiento Rural',
+    descripcion: 'Campo hortícola/ganadero (Ley 13.246), pesos, kg novillo o gasoil + 1% DGR.',
+    icono: Sprout,
+    color: 'from-lime-600 to-emerald-700',
   },
   {
     tipo: 'cartilla_ingreso',

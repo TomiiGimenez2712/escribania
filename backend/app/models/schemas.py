@@ -25,6 +25,7 @@ class TipoActa(str, Enum):
     COMODATO = "comodato"
     LOCACION_VIVIENDA = "locacion_vivienda"
     LOCACION_COMERCIAL = "locacion_comercial"
+    ARRENDAMIENTO_RURAL = "arrendamiento_rural"
     CARTILLA_INGRESO = "cartilla_ingreso"
     AUTORIZACION = "autorizacion"
     BOLETO_OTRO = "boleto_otro"
@@ -174,6 +175,42 @@ class DatosContrato(BaseModel):
     en_venta_clausula: bool = Field(default=False)
 
 
+class DatosArrendamiento(BaseModel):
+    generar_contrato_docx: bool = True
+    no_es_de_autoria: bool = False
+    tipo_explotacion: str = Field(default="horticola", description="horticola, ganadera o mixta")
+    ubicacion_campo: str = Field(
+        default="Paraje San José, Primera Sección del Departamento de Lavalle, Provincia de Corrientes"
+    )
+    mensura_parcela: Optional[str] = Field(default=None, description="Ej: Duplicado de Mensura N° 4.229-H, Parcela D")
+    hectareas: float = Field(default=2.0, gt=0)
+    superficie_texto: Optional[str] = Field(default=None, description="Texto opcional si hay áreas/centiáreas o 2 fracciones")
+    linderos: Optional[str] = Field(default=None, description="Norte, Sur, Este, Oeste")
+    adrema: Optional[str] = Field(default=None, description="Ej: L1-1184-3")
+    destino_detalle: Optional[str] = Field(default=None)
+    plazo_anios: int = Field(default=3, ge=1, le=30)
+    fecha_inicio: date
+    fecha_fin: Optional[date] = None
+    modalidad_precio: str = Field(
+        default="pesos_anual",
+        description="pesos_anual, pesos_mensual, kg_novillo o litros_gasoil",
+    )
+    monto_pesos: Optional[float] = Field(default=None, description="Canon en pesos (anual o mensual según modalidad)")
+    mes_pago_anual: Optional[str] = Field(default=None, description="Ej: MARZO, NOVIEMBRE")
+    ajuste_indice: str = Field(default="IPC", description="IPC, ICL, PORCENTAJE_FIJO o SIN_AUMENTO")
+    porcentaje_aumento_fijo: Optional[float] = Field(default=None, ge=0, le=500)
+    ajuste_cada_meses: int = Field(default=12)
+    cantidad_unidad: Optional[float] = Field(default=None, description="Ej: 1 (kg novillo/ha/mes) o 1000 (litros gasoil/ha/año)")
+    precio_referencia_unidad: Optional[float] = Field(default=None, description="Precio de referencia en $ del kg de novillo o litro de gasoil")
+    producto_referencia: Optional[str] = Field(default="SHELL V-POWER DIESEL")
+    abona_primer_periodo_en_acto: bool = True
+    permite_perforaciones_tendaleros: bool = True
+    incluye_bajada_luz: bool = True
+    clausula_extra: Optional[str] = None
+    sellado_dgr_monto: Optional[float] = None
+    sellado_ya_pagado: bool = False
+
+
 class DatosCartilla(BaseModel):
     institucion: str = Field(default="Policía de la Provincia de Corrientes")
     promocion_texto: str = Field(default="IX° PROMOCIÓN")
@@ -204,6 +241,7 @@ class ActaCreate(BaseModel):
     comparecientes: List[ComparecienteActa] = Field(..., min_length=1)
     datos_f08: Optional[DatosFormulario08] = None
     datos_contrato: Optional[DatosContrato] = None
+    datos_arrendamiento: Optional[DatosArrendamiento] = None
     datos_cartilla: Optional[DatosCartilla] = None
     datos_otro: Optional[DatosAutorizacionOtro] = None
     observaciones_adicionales: Optional[str] = None

@@ -19,6 +19,7 @@ En la pantalla de **Inicio**, hacé clic en el botón grande de lo que necesitá
 - **Formulario 08 / 04**
 - **Contrato de Comodato**
 - **Contrato de Locación** (Vivienda o Comercial)
+- **Arrendamiento Rural** (Ley 13.246 — Hortícola, Ganadero o Mixto)
 - **Cartilla Policía / Ingreso**
 - **Certificar Fotocopias**
 
@@ -27,7 +28,8 @@ El sistema ya te sugiere automáticamente el **próximo número de Acta**, el **
 
 ### Paso 2: Completar datos del trámite
 - En **Formulario 08**: elegí quién firma (*Solo Vendedor*, *Solo Comprador*, *Ambos* o *Vendedor y Cónyuge*). Los rubros en blanco ya se tildan solos, pero podés hacer clic en cualquier letra para cambiarlos. Si también necesitás **Formulario 04** o la **Constancia de Tenencia en Trámite**, simplemente tildá la casilla.
-- En **Comodato o Locación**: si es una propiedad habitual (por ejemplo de La Única, Cyntia o Raúl Piazza), elegila arriba en **"¿Es un inmueble frecuente?"** y se completan solos la dirección, el Adrema, los muebles y hasta el propietario. Además te muestra en verde la **fecha exacta de vencimiento** para evitar errores de cálculo.
+- En **Comodato o Locación**: si es una propiedad habitual (por ejemplo de La Única, Cyntia o Raúl Piazza), elegila arriba en **"¿Es un inmueble frecuente?"** y se completan solos la dirección, el Adrema, los muebles y hasta el propietario. Además te muestra en verde la **fecha exacta de vencimiento** y calcula automáticamente la **retención D.G.R. del 1%** sobre el total del contrato.
+- En **Arrendamiento Rural (Ley 13.246)**: elegí si es **Hortícola / Agrícola**, **Ganadero (bovinos)** o **Mixto**, cargá ubicación/paraje, hectáreas, plazo en años (mínimo habitual 3 años) y modalidad de pago (*Pesos por año*, *Pesos por mes*, *Kg de novillo por ha/mes* o *Litros de gasoil por ha/año*). El sistema arma todas las cláusulas con negritas, calcula la **retención D.G.R. del 1%** y también te permite indicar la **Nacionalidad** de cada parte (ej. *boliviano/a*, *paraguayo/a*).
 - En **Cartilla de Policía**: si es menor de edad, tildá **"El solicitante es menor de edad"** y aparecen los campos para madre/padre y el Acta de Nacimiento.
 
 ### Paso 3: Cargar las personas que firman

@@ -789,6 +789,38 @@ def construir_autorizacion_menor() -> Path:
 
 
 # =============================================================================
+# 11B. CONTRATO DE ARRENDAMIENTO RURAL (Ley 13.246 / Ley 22.298)
+# =============================================================================
+
+def construir_arrendamiento_rural() -> Path:
+    doc = _doc_contrato_base("Times New Roman", 11.5, 1.35)
+    _add_titulo_contrato(doc, "CONTRATO DE ARRENDAMIENTO RURAL", size=13.0)
+
+    parrafos = [
+        "En la ciudad de {{ ciudad }}, Departamento de {{ departamento }}, Provincia de {{ provincia }}, República Argentina, {{ fecha_en_letras }}, entre {{r arrendador_texto }}, en adelante {{ arrendador_llamado }} **\"{{ arrendador_rol }}\"**, por una parte, y por la otra {{r arrendatario_texto }}, en adelante {{ arrendatario_denominado }} **\"{{ arrendatario_rol }}\"**, ambos contratantes hábiles para contratar, acuerdan en celebrar el presente **CONTRATO DE ARRENDAMIENTO RURAL** sujeto a la Ley N° 13.246, modificada por la Ley N° 22.298, Código Civil y Comercial de la Nación y a las siguientes cláusulas y condiciones:",
+        "**PRIMERA — OBJETO:** {{ arrendador_art }} {{ arrendador_rol }} cede en arrendamiento a favor de {{ arrendatario_art }} {{ arrendatario_rol }}, quien acepta, una fracción de campo ubicada en {{ ubicacion_campo }}{% if mensura_parcela %}, individualizada en {{ mensura_parcela }}{% endif %}, constante de una superficie de {{ superficie_descripcion }}{% if linderos %}, dentro de los siguientes linderos: {{ linderos }}{% endif %}{% if adrema %}; inscripta en la Dirección General de Catastro bajo Adrema {{ adrema }}{% endif %}. {{ arrendatario_art }} {{ arrendatario_rol }} la recibe en el estado en que se encuentra{% if es_ganadera %}, totalmente alambrada{% endif %}, que declara conocer por haberla visto antes de ahora.",
+        "**SEGUNDA — DESTINO:** {{ texto_clausula_destino }}",
+        "**TERCERA — PLAZO Y RENOVACIÓN:** El presente contrato tendrá una vigencia de {{ plazo_anios_letras }}, comenzando a contarse a partir del día **{{ fecha_inicio_larga }}** y venciendo en consecuencia el día **{{ fecha_fin_larga }}**, debiendo {{ arrendatario_art }} {{ arrendatario_rol }} restituir el predio libre de ocupantes y efectos en las mismas condiciones de conservación en que lo recibió, salvo el natural desgaste por el buen uso y el transcurso del tiempo. **OPCIÓN DE RENOVACIÓN:** Queda pactado que ambas partes de común acuerdo podrán renovar el presente contrato por un lapso y precio a estipular a partir de su vencimiento; para ejercer esta opción deberán hacerlo por escrito.",
+        "**CUARTA — PRECIO Y FORMA DE PAGO:** {{ texto_clausula_precio }}",
+        "**QUINTA — MORA:** Para el caso de mora en el pago del arrendamiento en la forma y época convenidas, {{ arrendatario_art }} {{ arrendatario_rol }} deberá abonar {{ texto_clausula_mora }}. La mora se produce de forma automática y de pleno derecho por el solo vencimiento de los plazos y obligaciones, sin necesidad de aviso ni interpelación judicial o extrajudicial.",
+        "**SEXTA — OBLIGACIONES Y MEJORAS:** {{ arrendatario_art }} {{ arrendatario_rol }} se obliga a: a) Mantener el campo libre de malezas y especies animales o vegetales declaradas plagas, cumpliendo las normas vigentes en la materia; b) Impedir que sus dependientes, empleados, familiares o terceros realicen actividades de caza o destrucción de la flora y fauna silvestre no declarada plaga; c) Mantener y conservar en buen estado todas las instalaciones y alambrados existentes en el predio; d) Mantener el predio libre de residuos, debiendo disponerlos en el basurero público. {{ texto_clausula_mejoras }}",
+        "**SÉPTIMA — PROHIBICIÓN DE CESIÓN Y SUBARRIENDO:** {{ arrendatario_art }} {{ arrendatario_rol }} no podrá subarrendar ni ceder, total o parcialmente, la fracción arrendada ni sus derechos sobre este contrato, sin previo consentimiento de {{ arrendador_art }} {{ arrendador_rol }} otorgado por escrito.",
+        "**OCTAVA — INCUMPLIMIENTO:** El incumplimiento por parte de {{ arrendatario_art }} {{ arrendatario_rol }} de cualquiera de las obligaciones asumidas por este contrato dará derecho a {{ arrendador_art }} {{ arrendador_rol }} a declarar la rescisión, solicitar el desalojo del predio y reclamar los daños y perjuicios derivados del incumplimiento.",
+        "**NOVENA — RESOLUCIÓN ANTICIPADA:** {{ arrendatario_art }} {{ arrendatario_rol }} podrá resolver anticipadamente este contrato a partir de los seis (6) meses de vigencia, dando aviso en forma fehaciente a {{ arrendador_art }} {{ arrendador_rol }} con una antelación mínima de treinta (30) días corridos y abonando las sumas que correspondan.",
+        "**DÉCIMA — INSPECCIÓN:** {{ arrendador_art }} {{ arrendador_rol }} se reserva el derecho de transitar dentro del predio arrendado y supervisar por sí o por terceros autorizados el cabal cumplimiento del contrato y el estado de conservación del campo.",
+        "**DÉCIMA PRIMERA — IMPUESTOS, SERVICIOS Y DESVINCULACIÓN LABORAL:** Es a cargo de {{ arrendador_art }} {{ arrendador_rol }} el pago del impuesto inmobiliario rural del campo. {{ arrendatario_art }} {{ arrendatario_rol }} toma a su cargo {% if incluye_bajada_luz %}el pago de la energía eléctrica, debiendo gestionar la bajada del medidor a su nombre, y {% endif %}el pago de todas las tasas, impuestos y sumas que por cualquier concepto deban abonarse provenientes de la explotación agropecuaria, desobligando expresamente a {{ arrendador_art }} {{ arrendador_rol }} de cualquier reclamo derivado de la actividad o de los empleados o dependientes que emplee (incluyendo obligaciones laborales, previsionales, de riesgos del trabajo, OSPRERA, RENATRE y ARCA); a tales efectos {{ arrendatario_art }} {{ arrendatario_rol }} es {{ arrendatario_unico }} responsable.{% if clausula_extra %} {{ clausula_extra }}{% endif %}",
+        "**DÉCIMA SEGUNDA — JURISDICCIÓN Y DOMICILIOS:** Para todos los efectos legales que emerjan del presente contrato, las partes fijan sus domicilios especiales en los indicados en el encabezamiento y se someten a la jurisdicción del Juzgado Civil, Comercial, Laboral, Familia, Niñez, Adolescencia y de Paz de Santa Lucía, Corrientes, con renuncia expresa a cualquier otro fuero o jurisdicción que pudiere corresponder.",
+        "**EN PRUEBA DE CONFORMIDAD** se firman {{ ejemplares_letras }} ejemplares de un mismo tenor y a un solo efecto en el lugar y fecha indicados en el encabezamiento.",
+    ]
+    for txt in parrafos:
+        _add_parrafo_justificado(doc, txt, size=11.5)
+
+    out = TEMPLATES_DIR / "arrendamiento_rural.docx"
+    doc.save(out)
+    return out
+
+
+# =============================================================================
 # 12. ÍNDICE DEL LIBRO DE CERTIFICACIONES DE FIRMA
 # =============================================================================
 
@@ -866,6 +898,7 @@ def construir_todas() -> List[Path]:
         construir_comodato_la_unica(),
         construir_locacion(es_comercial=False),
         construir_locacion(es_comercial=True),
+        construir_arrendamiento_rural(),
         construir_autorizacion_menor(),
         construir_indice_libro(),
     ]

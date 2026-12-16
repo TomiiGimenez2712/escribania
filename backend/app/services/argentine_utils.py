@@ -354,6 +354,8 @@ def rol_con_genero(rol: str, sexo: Sexo) -> str:
         "CESIONARIO": "CESIONARIA",
         "DONANTE": "DONANTE",
         "DONATARIO": "DONATARIA",
+        "ARRENDADOR": "ARRENDADORA",
+        "ARRENDATARIO": "ARRENDATARIA",
     }
     if sexo == Sexo.FEMENINO and r in femeninos:
         return femeninos[r]
@@ -383,9 +385,107 @@ def estado_civil_texto(persona: PersonaBase) -> str:
 
 def nacionalidad_con_genero(persona: PersonaBase) -> str:
     nac = (persona.nacionalidad or "argentino").strip().lower()
-    if nac in ("argentino", "argentina"):
-        return "argentina" if persona.sexo == Sexo.FEMENINO else "argentino"
+    mapa_f = {
+        "argentino": "argentina",
+        "boliviano": "boliviana",
+        "paraguayo": "paraguaya",
+        "uruguayo": "uruguaya",
+        "brasileño": "brasileña",
+        "chileno": "chilena",
+        "peruano": "peruana",
+    }
+    mapa_m = {v: k for k, v in mapa_f.items()}
+    if persona.sexo == Sexo.FEMENINO and nac in mapa_f:
+        return mapa_f[nac]
+    if persona.sexo == Sexo.MASCULINO and nac in mapa_m:
+        return mapa_m[nac]
     return nac
+
+
+def hectareas_en_letras(hectareas: float) -> str:
+    """Ej: 2.0 -> 'DOS (2) HECTÁREAS', 1.5 -> 'UNA HECTÁREA Y MEDIA (1,5 has.)'."""
+    if abs(hectareas - 1.0) < 1e-6:
+        return "UNA (1) HECTÁREA"
+    if abs(hectareas - 1.5) < 1e-6:
+        return "UNA HECTÁREA Y MEDIA (1,5 has.)"
+    if abs(hectareas - round(hectareas)) < 1e-6:
+        n = int(round(hectareas))
+        letras = num2words(n, lang="es").upper()
+        letras = re.sub(r"\bVEINTIUNO\b", "VEINTIÚN", letras)
+        return f"{letras} ({n}) HECTÁREAS"
+    fmt = f"{hectareas:.2f}".rstrip("0").rstrip(".").replace(".", ",")
+    return f"{fmt} HECTÁREAS ({fmt} has.)"
+
+
+def calcular_resumen_arrendamiento(
+    hectareas: float,
+    plazo_anios: int,
+    modalidad_precio: str,
+    monto_pesos: Optional[float] = None,
+    ajuste_indice: str = "IPC",
+    porcentaje_fijo: Optional[float] = None,
+    cantidad_unidad: Optional[float] = None,
+    precio_referencia_unidad: Optional[float] = None,
+) -> Dict[str, object]:
+    """Calcula el monto total del contrato de arrendamiento rural y la retención D.G.R. Corrientes (1%)."""
+    anios = max(1, int(plazo_anios or 1))
+    meses = anios * 12
+    has = float(hectareas or 0.0)
+
+    if modalidad_precio == "pesos_anual":
+        canon_anual = float(monto_pesos or 0.0)
+        if ajuste_indice == "PORCENTAJE_FIJO" and porcentaje_fijo and porcentaje_fijo > 0:
+            total = 0.0
+            actual = canon_anual
+            factor = 1.0 + float(porcentaje_fijo) / 100.0
+            tramos = []
+            for i in range(1, anios + 1):
+                m_red = round(actual, 2)
+                total = round(total + m_red, 2)
+                tramos.append(f"Año {i}: {formatear_monto_ar(m_red)}")
+                actual *= factor
+            return {
+                "total_contrato": total,
+                "retencion_dgr": round(total * 0.01, 2),
+                "detalle_tramos": "; ".join(tramos),
+            }
+        total = round(canon_anual * anios, 2)
+        return {
+            "total_contrato": total,
+            "retencion_dgr": round(total * 0.01, 2),
+            "detalle_tramos": "",
+        }
+
+    if modalidad_precio == "pesos_mensual":
+        canon_mensual = float(monto_pesos or 0.0)
+        total = round(canon_mensual * meses, 2)
+        return {
+            "total_contrato": total,
+            "retencion_dgr": round(total * 0.01, 2),
+            "detalle_tramos": "",
+        }
+
+    if modalidad_precio == "kg_novillo":
+        kg = float(cantidad_unidad or 1.0)
+        precio_kg = float(precio_referencia_unidad or 0.0)
+        total = round(has * kg * precio_kg * meses, 2)
+        return {
+            "total_contrato": total,
+            "retencion_dgr": round(total * 0.01, 2),
+            "detalle_tramos": "",
+        }
+
+    if modalidad_precio == "litros_gasoil":
+        lts = float(cantidad_unidad or 0.0)
+        precio_lt = float(precio_referencia_unidad or 0.0)
+        total = round(has * lts * precio_lt * anios, 2)
+        return {
+            "total_contrato": total,
+            "retencion_dgr": round(total * 0.01, 2),
+            "detalle_tramos": "",
+        }
+
+    return {"total_contrato": 0.0, "retencion_dgr": 0.0, "detalle_tramos": ""}
 
 
 def domicilio_completo(persona: PersonaBase) -> str:

@@ -469,3 +469,161 @@ def test_locacion_porcentaje_fijo_y_dgr_automatico_1pct(drive_temp: Path):
     assert "año 2027 Enero-Febrero-Marzo: $330.625=" in txt_cont
 
 
+def test_arrendamiento_rural_horticola_y_ganadero(drive_temp: Path):
+    client = TestClient(app)
+
+    # Caso 1: Arrendamiento hortícola (2 has, 5 años, $400.000/año adelantado, ajuste IPC, arrendataria boliviana)
+    # Total = $2.000.000 -> Retención DGR 1% automática = $20.000=
+    payload_hort = {
+        "tipo": "arrendamiento_rural",
+        "numero_acta": 135,
+        "libro": "VIII",
+        "fecha": "2026-12-16",
+        "folio_actuacion": "“B”00418895",
+        "ejemplares": 2,
+        "comparecientes": [
+            {
+                "persona": {
+                    "apellido": "ANTONIAZZI",
+                    "nombre": "PATRICIA",
+                    "dni": "24111222",
+                    "sexo": "F",
+                    "estado_civil": "soltero",
+                    "nacionalidad": "argentina",
+                    "domicilio": "Calle San Martín 500",
+                },
+                "rol": "ARRENDADOR",
+            },
+            {
+                "persona": {
+                    "apellido": "TOLABA",
+                    "nombre": "MARIA ELENA",
+                    "dni": "94123456",
+                    "sexo": "F",
+                    "estado_civil": "soltero",
+                    "nacionalidad": "boliviana",
+                    "domicilio": "Paraje San José",
+                },
+                "rol": "ARRENDATARIO",
+            },
+        ],
+        "datos_arrendamiento": {
+            "generar_contrato_docx": True,
+            "tipo_explotacion": "horticola",
+            "ubicacion_campo": "Paraje San José, Primera Sección del Departamento de Lavalle, Provincia de Corrientes",
+            "mensura_parcela": "Duplicado de Mensura N° 4.229-H, Parcela D",
+            "hectareas": 2,
+            "adrema": "L1-1184-3",
+            "plazo_anios": 5,
+            "fecha_inicio": "2026-12-16",
+            "modalidad_precio": "pesos_anual",
+            "monto_pesos": 400000,
+            "mes_pago_anual": "MARZO",
+            "ajuste_indice": "IPC",
+            "abona_primer_periodo_en_acto": True,
+            "permite_perforaciones_tendaleros": True,
+            "incluye_bajada_luz": True,
+            "sellado_dgr_monto": None,
+        },
+    }
+    r1 = client.post("/api/actas", json=payload_hort)
+    assert r1.status_code == 200, r1.text
+    d1 = r1.json()
+    tipos1 = {a["tipo_archivo"] for a in d1["archivos_generados"]}
+    assert {"certificacion", "libro_completo", "contrato"}.issubset(tipos1)
+
+    cont_path1 = drive_temp / "documentos" / next(
+        a["ruta_relativa"] for a in d1["archivos_generados"] if a["tipo_archivo"] == "contrato"
+    )
+    cert_path1 = drive_temp / "documentos" / next(
+        a["ruta_relativa"] for a in d1["archivos_generados"] if a["tipo_archivo"] == "certificacion"
+    )
+    txt_cont1 = _leer_todo_docx(cont_path1)
+    txt_cert1 = _leer_todo_docx(cert_path1)
+
+    assert "{{" not in txt_cont1
+    assert "{{" not in txt_cert1
+    assert "CONTRATO DE ARRENDAMIENTO RURAL" in txt_cont1
+    assert "Ley N° 13.246" in txt_cont1
+    assert "ARRENDADORA" in txt_cont1
+    assert "ARRENDATARIA" in txt_cont1
+    assert "boliviana" in txt_cont1
+    assert "DOS (2) HECTÁREAS" in txt_cont1
+    assert "tendaleros" in txt_cont1
+    assert "$20.000=" in txt_cert1  # 1% de $2.000.000
+
+    # Verificar que los nombres y roles llevan negrita real en el contrato Word
+    doc_cont1 = Document(str(cont_path1))
+    runs_negrita = [r.text for p in doc_cont1.paragraphs for r in p.runs if r.bold]
+    assert any("ANTONIAZZI, PATRICIA" in t for t in runs_negrita)
+    assert any("TOLABA, MARIA ELENA" in t for t in runs_negrita)
+    assert any("PRIMERA — OBJETO:" in t for t in runs_negrita)
+
+    # Caso 2: Arrendamiento ganadero por kg de novillo (100 has, 3 años, 1 kg/ha/mes, $2.000/kg)
+    # Total = 100 * 1 * 2000 * 36 = $7.200.000 -> Retención DGR 1% = $72.000=
+    payload_gan = {
+        "tipo": "arrendamiento_rural",
+        "numero_acta": 136,
+        "libro": "VIII",
+        "fecha": "2026-12-16",
+        "folio_actuacion": "“B”00418896",
+        "ejemplares": 2,
+        "comparecientes": [
+            {
+                "persona": {
+                    "apellido": "PENZO",
+                    "nombre": "EUGENIA",
+                    "dni": "20111222",
+                    "sexo": "F",
+                    "estado_civil": "soltero",
+                    "domicilio": "Calle Belgrano 300",
+                },
+                "rol": "ARRENDADOR",
+            },
+            {
+                "persona": {
+                    "apellido": "PENZO",
+                    "nombre": "GERARDO",
+                    "dni": "28333444",
+                    "sexo": "M",
+                    "estado_civil": "soltero",
+                    "domicilio": "Calle Sarmiento 200",
+                },
+                "rol": "ARRENDATARIO",
+            },
+        ],
+        "datos_arrendamiento": {
+            "generar_contrato_docx": True,
+            "tipo_explotacion": "ganadera",
+            "ubicacion_campo": "Cuarta Sección del Departamento de Lavalle, Provincia de Corrientes",
+            "hectareas": 100,
+            "plazo_anios": 3,
+            "fecha_inicio": "2026-12-16",
+            "modalidad_precio": "kg_novillo",
+            "cantidad_unidad": 1,
+            "precio_referencia_unidad": 2000,
+            "permite_perforaciones_tendaleros": False,
+            "incluye_bajada_luz": False,
+            "sellado_dgr_monto": None,
+        },
+    }
+    r2 = client.post("/api/actas", json=payload_gan)
+    assert r2.status_code == 200, r2.text
+    d2 = r2.json()
+    txt_cont2 = _leer_todo_docx(
+        drive_temp / "documentos" / next(
+            a["ruta_relativa"] for a in d2["archivos_generados"] if a["tipo_archivo"] == "contrato"
+        )
+    )
+    txt_cert2 = _leer_todo_docx(
+        drive_temp / "documentos" / next(
+            a["ruta_relativa"] for a in d2["archivos_generados"] if a["tipo_archivo"] == "certificacion"
+        )
+    )
+    assert "novillo" in txt_cont2.lower()
+    assert "OSPRERA" in txt_cont2
+    assert "RENATRE" in txt_cont2
+    assert "$72.000=" in txt_cert2  # 1% de $7.200.000
+
+
+

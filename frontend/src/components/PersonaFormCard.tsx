@@ -39,6 +39,27 @@ export function personaVacia(): PersonaBase {
   }
 }
 
+function ajustarNacionalidadPorSexo(nacionalidadActual: string, sexo: Sexo): string {
+  const nac = (nacionalidadActual || 'argentino').trim().toLowerCase()
+  const mapaF: Record<string, string> = {
+    argentino: 'argentina',
+    boliviano: 'boliviana',
+    paraguayo: 'paraguaya',
+    uruguayo: 'uruguaya',
+    brasileño: 'brasileña',
+    brasileno: 'brasileña',
+    chileno: 'chilena',
+    peruano: 'peruana',
+    venezolano: 'venezolana',
+    colombiano: 'colombiana',
+  }
+  const mapaM: Record<string, string> = Object.fromEntries(
+    Object.entries(mapaF).map(([k, v]) => [v, k]),
+  )
+  if (sexo === 'F') return mapaF[nac] || nacionalidadActual || 'argentina'
+  return mapaM[nac] || nacionalidadActual || 'argentino'
+}
+
 export const PersonaFormCard: React.FC<PersonaFormCardProps> = ({
   titulo,
   valor,
@@ -313,7 +334,7 @@ export const PersonaFormCard: React.FC<PersonaFormCardProps> = ({
               type="button"
               onClick={() =>
                 aplicarCuilSincrono(p.dni, 'M', {
-                  nacionalidad: 'argentino',
+                  nacionalidad: ajustarNacionalidadPorSexo(p.nacionalidad, 'M'),
                 })
               }
               className={`rounded-xl border-2 px-3 py-3 text-sm font-bold transition ${
@@ -328,7 +349,7 @@ export const PersonaFormCard: React.FC<PersonaFormCardProps> = ({
               type="button"
               onClick={() =>
                 aplicarCuilSincrono(p.dni, 'F', {
-                  nacionalidad: 'argentina',
+                  nacionalidad: ajustarNacionalidadPorSexo(p.nacionalidad, 'F'),
                 })
               }
               className={`rounded-xl border-2 px-3 py-3 text-sm font-bold transition ${
@@ -408,7 +429,7 @@ export const PersonaFormCard: React.FC<PersonaFormCardProps> = ({
           )}
         </div>
 
-        <div className="md:col-span-2">
+        <div>
           <label className="etiqueta-campo">Domicilio (calle/barrio y altura) *</label>
           <input
             type="text"
@@ -427,6 +448,24 @@ export const PersonaFormCard: React.FC<PersonaFormCardProps> = ({
             onChange={(e) => actualizarPersona({ localidad: e.target.value })}
             className="input-campo"
           />
+        </div>
+        <div>
+          <label className="etiqueta-campo">Nacionalidad</label>
+          <input
+            type="text"
+            list={`nacionalidades-${titulo}`}
+            value={p.nacionalidad}
+            onChange={(e) => actualizarPersona({ nacionalidad: e.target.value })}
+            placeholder="argentino / boliviano / paraguayo"
+            className="input-campo"
+          />
+          <datalist id={`nacionalidades-${titulo}`}>
+            <option value={p.sexo === 'F' ? 'argentina' : 'argentino'} />
+            <option value={p.sexo === 'F' ? 'boliviana' : 'boliviano'} />
+            <option value={p.sexo === 'F' ? 'paraguaya' : 'paraguayo'} />
+            <option value={p.sexo === 'F' ? 'uruguaya' : 'uruguayo'} />
+            <option value={p.sexo === 'F' ? 'brasileña' : 'brasileño'} />
+          </datalist>
         </div>
       </div>
 

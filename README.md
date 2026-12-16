@@ -7,7 +7,8 @@ Sistema local, moderno y fácil de usar para agilizar el trabajo diario de la es
 1. **Un solo formulario -> todos los Word listos para imprimir**:
    - **Formulario 08 y 04** (vendedor, comprador, ambos, vendedor y cónyuge, rubros en blanco por casillas + opción de **Constancia de Tenencia en Trámite**).
    - **Contratos de Comodato** (modelo Estándar de la escribanía y modelo *La Única*) -> genera en simultáneo el **Contrato**, la **Hoja de Certificación A4** y el **Libro de Requerimientos**.
-   - **Contratos de Locación** (Vivienda según DNU 70/2023 y Comercial, con/sin garante, ajuste ICL/IPC, cálculo exacto de vencimiento y sellado DGR) -> genera **Contrato + Certificación + Libro**.
+   - **Contratos de Locación** (Vivienda según DNU 70/2023 y Comercial, con/sin garante, ajuste ICL/IPC o porcentaje fijo compuesto, cálculo exacto de vencimiento y retención DGR 1% automática) -> genera **Contrato + Certificación + Libro**.
+   - **Contratos de Arrendamiento Rural (Ley 13.246 / 22.298)** (explotación Hortícola/Agrícola, Ganadera bovinos o Mixta; precio en pesos anual/mensual, kg de novillo/ha/mes o litros de gasoil/ha/año; retención DGR 1% automática) -> genera **Contrato + Certificación + Libro**.
    - **Cartillas de Policía / Ingreso Universitario-Terciario** (incluye soporte para menores de edad con autorización parental y acreditación del vínculo -> genera **Autorización + Certificación + Libro**).
    - **Certificación de Fotocopias** en 20 segundos (hoja calibrada 22,5 × 17,5 cm).
    - **Índice del Libro de Certificaciones** actualizado automáticamente en `.docx`.

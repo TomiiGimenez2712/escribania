@@ -26,6 +26,7 @@ from backend.app.services.argentine_utils import (
     MESES_ES,
     calcular_cronograma_alquiler,
     calcular_fecha_vencimiento,
+    calcular_resumen_arrendamiento,
     dia_a_letras,
     dividir_texto_en_dos_lineas,
     estimar_advertencias_desborde,
@@ -34,6 +35,7 @@ from backend.app.services.argentine_utils import (
     fecha_larga,
     formatear_monto_ar,
     formatear_porcentaje,
+    hectareas_en_letras,
     monto_en_letras,
     numero_a_letras,
     periodicidad_ajuste_texto,
@@ -70,6 +72,10 @@ def _etiquetas_genero_parte(persona: PersonaBase, rol_base: str) -> Dict[str, st
         rol = "LOCADORA" if es_f else "LOCADOR"
     elif r == "LOCATARIO":
         rol = "LOCATARIA" if es_f else "LOCATARIO"
+    elif r == "ARRENDADOR":
+        rol = "ARRENDADORA" if es_f else "ARRENDADOR"
+    elif r == "ARRENDATARIO":
+        rol = "ARRENDATARIA" if es_f else "ARRENDATARIO"
     else:
         rol = r
 
@@ -233,6 +239,74 @@ def _armar_textos_acta(
         if c.sellado_ya_pagado:
             extras.append("Impuesto de Sellos: se adjunta comprobante de pago.")
         if c.no_es_de_autoria:
+            extras.append("Se aclara que el contrato no es de autoría de la escribana certificante.")
+        observaciones = " ".join([observaciones] + extras + ["Conste."])
+
+    elif acta.tipo == TipoActa.ARRENDAMIENTO_RURAL and acta.datos_arrendamiento:
+        ar = acta.datos_arrendamiento
+        sup_corta = (
+            ar.superficie_texto.strip()
+            if ar.superficie_texto and ar.superficie_texto.strip()
+            else f"{ar.hectareas:g} hectáreas aproximadamente"
+        )
+        mens_txt = f"; individualizado en {ar.mensura_parcela.strip()}" if ar.mensura_parcela else ""
+        adrema_txt = f", Adrema {ar.adrema.strip()}" if ar.adrema else ""
+
+        res_ar = calcular_resumen_arrendamiento(
+            hectareas=ar.hectareas,
+            plazo_anios=ar.plazo_anios,
+            modalidad_precio=ar.modalidad_precio,
+            monto_pesos=ar.monto_pesos,
+            ajuste_indice=ar.ajuste_indice,
+            porcentaje_fijo=ar.porcentaje_aumento_fijo,
+            cantidad_unidad=ar.cantidad_unidad,
+            precio_referencia_unidad=ar.precio_referencia_unidad,
+        )
+        total_ar = float(res_ar["total_contrato"])
+
+        if ar.modalidad_precio == "pesos_anual":
+            precio_resumen = f"Precio {formatear_monto_ar(ar.monto_pesos or 0)} por año"
+            if ar.ajuste_indice == "PORCENTAJE_FIJO" and ar.porcentaje_aumento_fijo:
+                precio_resumen += f", con incremento anual del {formatear_porcentaje(ar.porcentaje_aumento_fijo)}"
+            elif ar.ajuste_indice in ("IPC", "ICL"):
+                precio_resumen += f", con ajuste anual según {ar.ajuste_indice}"
+        elif ar.modalidad_precio == "pesos_mensual":
+            precio_resumen = f"Precio {formatear_monto_ar(ar.monto_pesos or 0)} por mes"
+        elif ar.modalidad_precio == "kg_novillo":
+            kg = ar.cantidad_unidad or 1
+            pr = formatear_monto_ar(ar.precio_referencia_unidad or 0)
+            precio_resumen = f"Precio equivalente a {kg:g} kg de novillo (precio ref. {pr}/kg) por hectárea por mes"
+        else:
+            lts = ar.cantidad_unidad or 0
+            prod = ar.producto_referencia or "gasoil"
+            precio_resumen = f"Precio equivalente a {lts:g} litros de {prod} por hectárea anual"
+
+        total_txt = f". Precio Total {formatear_monto_ar(total_ar)}" if total_ar > 0 else ""
+        anios_txt = "1 año" if ar.plazo_anios == 1 else f"{ar.plazo_anios} años"
+        objeto_completo = (
+            f"Contrato de Arrendamiento Rural de una fracción de campo ubicada en {ar.ubicacion_campo.strip()}"
+            f"{mens_txt}, constante de {sup_corta}{adrema_txt}. Duración: {anios_txt}. {precio_resumen}{total_txt}."
+        )
+        resumen_doc = f"Contrato de Arrendamiento Rural ({sup_corta})"
+
+        dgr_monto = (
+            ar.sellado_dgr_monto
+            if (ar.sellado_dgr_monto is not None and ar.sellado_dgr_monto > 0)
+            else float(res_ar["retencion_dgr"])
+        )
+        if dgr_monto > 0:
+            cargas_texto = (
+                f"Se retiene la suma de {formatear_monto_ar(dgr_monto)}, conforme a las normas legales vigentes, "
+                f"para ser abonado a cuenta de la D.G.R. Corrientes, dentro del plazo legal."
+            )
+        else:
+            cargas_texto = "Impuesto de Sellos conforme normativa vigente de D.G.R. Corrientes."
+
+        contiene_blancos = False
+        extras = []
+        if ar.sellado_ya_pagado:
+            extras.append("Impuesto de Sellos: se adjunta comprobante de pago.")
+        if ar.no_es_de_autoria:
             extras.append("Se aclara que el contrato no es de autoría de la escribana certificante.")
         observaciones = " ".join([observaciones] + extras + ["Conste."])
 
@@ -560,6 +634,170 @@ def generar_documentos_acta(
                 "locacion_comercial.docx" if es_com else "locacion_vivienda.docx",
                 ctx_loc,
             )
+
+    # 3B. Contrato de Arrendamiento Rural (Ley 13.246)
+    if (
+        acta.tipo == TipoActa.ARRENDAMIENTO_RURAL
+        and acta.datos_arrendamiento
+        and acta.datos_arrendamiento.generar_contrato_docx
+        and len(acta.comparecientes) >= 2
+    ):
+        ar = acta.datos_arrendamiento
+        fecha_fin = ar.fecha_fin or calcular_fecha_vencimiento(ar.fecha_inicio, ar.plazo_anios * 12)
+        p1 = acta.comparecientes[0].persona
+        p2 = acta.comparecientes[1].persona
+        g1 = _etiquetas_genero_parte(p1, "ARRENDADOR")
+        g2 = _etiquetas_genero_parte(p2, "ARRENDATARIO")
+        es_ganadera = ar.tipo_explotacion == "ganadera"
+
+        sup_desc = (
+            ar.superficie_texto.strip()
+            if ar.superficie_texto and ar.superficie_texto.strip()
+            else f"{hectareas_en_letras(ar.hectareas)} aproximadamente"
+        )
+        anios_let = (
+            "UN (1) AÑO"
+            if ar.plazo_anios == 1
+            else f"{numero_a_letras(ar.plazo_anios).upper()} ({ar.plazo_anios}) AÑOS"
+        )
+
+        # Cláusula SEGUNDA — Destino
+        if ar.destino_detalle and ar.destino_detalle.strip():
+            txt_destino = ar.destino_detalle.strip()
+        elif es_ganadera:
+            txt_destino = (
+                f"El campo será destinado por {g2['art']} {g2['rol']} para la explotación ganadera y el cuidado y atención "
+                f"de animales bovinos, pudiendo las partes de común acuerdo combinar otro destino agropecuario."
+            )
+        elif ar.tipo_explotacion == "mixta":
+            txt_destino = (
+                f"El predio arrendado será destinado por {g2['art']} {g2['rol']} para la explotación agropecuaria mixta "
+                f"(agrícola, hortícola y/o ganadera)."
+            )
+        else:
+            txt_destino = (
+                f"El predio arrendado será destinado por {g2['art']} {g2['rol']} para la producción de cultivos agrícolas "
+                f"en general y especialmente producción hortícola"
+            )
+            if ar.permite_perforaciones_tendaleros:
+                txt_destino += ", pudiendo efectuar perforaciones, construir tendaleros plásticos y demás construcciones indispensables para el cumplimiento de su objeto."
+            else:
+                txt_destino += "."
+
+        # Cláusula CUARTA — Precio y ajuste
+        res_ar = calcular_resumen_arrendamiento(
+            hectareas=ar.hectareas,
+            plazo_anios=ar.plazo_anios,
+            modalidad_precio=ar.modalidad_precio,
+            monto_pesos=ar.monto_pesos,
+            ajuste_indice=ar.ajuste_indice,
+            porcentaje_fijo=ar.porcentaje_aumento_fijo,
+            cantidad_unidad=ar.cantidad_unidad,
+            precio_referencia_unidad=ar.precio_referencia_unidad,
+        )
+        mes_pago = (ar.mes_pago_anual or MESES_ES[ar.fecha_inicio.month]).strip().upper()
+        recibo_acto = (
+            " En este acto se abona el primer período, sirviendo el presente de formal y eficaz recibo y carta de pago."
+            if ar.abona_primer_periodo_en_acto
+            else ""
+        )
+
+        if ar.modalidad_precio == "pesos_anual":
+            txt_precio = (
+                f"El precio del arrendamiento se establece en la suma de {monto_en_letras(ar.monto_pesos or 0)} POR AÑO, "
+                f"abonado por año adelantado en el mes de {mes_pago} de cada año.{recibo_acto}"
+            )
+            if ar.ajuste_indice == "PORCENTAJE_FIJO" and ar.porcentaje_aumento_fijo:
+                txt_precio += (
+                    f" AJUSTE ANUAL: A partir del segundo año el canon anual sufrirá un incremento del "
+                    f"{formatear_porcentaje(ar.porcentaje_aumento_fijo)} anual ({res_ar['detalle_tramos']})."
+                )
+            elif ar.ajuste_indice in ("IPC", "ICL"):
+                fuente_ind = "los índices de inflación que arroje el INDEC (IPC)" if ar.ajuste_indice == "IPC" else "el Índice de Contratos de Locación (ICL)"
+                txt_precio += f" AJUSTE ANUAL: Para los años subsiguientes el canon anual se actualizará anualmente conforme a {fuente_ind}."
+        elif ar.modalidad_precio == "pesos_mensual":
+            adv, adj, _ = periodicidad_ajuste_texto(ar.ajuste_cada_meses)
+            txt_precio = (
+                f"El precio del arrendamiento se fija en la suma de {monto_en_letras(ar.monto_pesos or 0)} por mes, "
+                f"abonado por mes adelantado del 01 al 10 de cada mes.{recibo_acto}"
+            )
+            if ar.ajuste_indice == "PORCENTAJE_FIJO" and ar.porcentaje_aumento_fijo:
+                txt_precio += f" El canon se incrementará en un {formatear_porcentaje(ar.porcentaje_aumento_fijo)} {adv}."
+            elif ar.ajuste_indice in ("IPC", "ICL"):
+                txt_precio += f" El canon se ajustará {adv} según el índice {ar.ajuste_indice}."
+        elif ar.modalidad_precio == "kg_novillo":
+            kg = ar.cantidad_unidad or 1.0
+            pr_kg = formatear_monto_ar(ar.precio_referencia_unidad or 0)
+            txt_precio = (
+                f"El precio del arrendamiento se fija de acuerdo al valor de mercado equivalente a {kg:g} kg de Novillo "
+                f"(valor de referencia al día de hoy: {pr_kg} por kg) por hectárea por mes, abonado por mes adelantado "
+                f"entre los días 01 al 10 de cada mes en el domicilio de {g1['art']} {g1['rol']} o donde este indique.{recibo_acto}"
+            )
+        else:
+            lts = ar.cantidad_unidad or 0.0
+            lts_tot = round(lts * ar.hectareas, 2)
+            prod = (ar.producto_referencia or "SHELL V-POWER DIESEL").strip()
+            txt_precio = (
+                f"El precio del arrendamiento se pacta por períodos anuales en una suma equivalente al valor de "
+                f"{lts:g} litros de combustible {prod} por hectárea, haciendo un total de {lts_tot:g} litros anuales "
+                f"según cotización oficial vigente al día hábil anterior a la fecha de pago, abonado en el mes de {mes_pago} de cada año.{recibo_acto}"
+            )
+
+        txt_mora = (
+            "un interés punitorio equivalente al dos por ciento (2%) mensual sobre el monto adeudado"
+            if es_ganadera
+            else "una multa penal diaria del uno por ciento (1%) sobre el monto del arrendamiento adeudado"
+        )
+        txt_mejoras = (
+            f"{g2['art']} {g2['rol']} queda facultado/a a efectuar las mejoras necesarias para la explotación ganadera, "
+            f"pudiendo retirarlas al finalizar el contrato salvo aquellas fijas a la propiedad (alambrados, aguadas, etc.)."
+            if es_ganadera
+            else "En caso de autorizarse por escrito la realización de mejoras, las partes indicarán si serán objeto de compensación o si quedarán en beneficio de la propiedad."
+        )
+
+        ctx_ar = {
+            "ciudad": cfg.ciudad_defecto,
+            "departamento": cfg.departamento_defecto,
+            "provincia": cfg.provincia_defecto,
+            "fecha_en_letras": fecha_en_letras_contrato(acta.fecha),
+            "arrendador_texto": texto_a_richtext_con_negritas(
+                redactar_persona_inline(p1, con_negritas=True), "Times New Roman", 11.5
+            ),
+            "arrendatario_texto": texto_a_richtext_con_negritas(
+                redactar_persona_inline(p2, con_negritas=True), "Times New Roman", 11.5
+            ),
+            "arrendador_rol": g1["rol"],
+            "arrendador_art": g1["art"],
+            "arrendador_llamado": g1["llamado"],
+            "arrendatario_rol": g2["rol"],
+            "arrendatario_art": g2["art"],
+            "arrendatario_denominado": g2["denominado"],
+            "arrendatario_unico": g2["unico"],
+            "ubicacion_campo": ar.ubicacion_campo.strip(),
+            "mensura_parcela": (ar.mensura_parcela or "").strip(),
+            "superficie_descripcion": sup_desc,
+            "linderos": (ar.linderos or "").strip(),
+            "adrema": (ar.adrema or "").strip(),
+            "es_ganadera": es_ganadera,
+            "texto_clausula_destino": txt_destino,
+            "plazo_anios_letras": anios_let,
+            "fecha_inicio_larga": fecha_larga(ar.fecha_inicio),
+            "fecha_fin_larga": fecha_larga(fecha_fin),
+            "texto_clausula_precio": txt_precio,
+            "texto_clausula_mora": txt_mora,
+            "texto_clausula_mejoras": txt_mejoras,
+            "incluye_bajada_luz": ar.incluye_bajada_luz,
+            "clausula_extra": (ar.clausula_extra or "").strip(),
+            "ejemplares_letras": numero_a_letras(acta.ejemplares),
+        }
+        registrar(
+            "Contrato de Arrendamiento Rural",
+            "Contratos/Arrendamientos",
+            f"{prefijo}_Contrato_Arrendamiento.docx",
+            "contrato",
+            "arrendamiento_rural.docx",
+            ctx_ar,
+        )
 
     # 4. Constancia de Tenencia en Trámite (opcional en Formulario 08)
     if (
