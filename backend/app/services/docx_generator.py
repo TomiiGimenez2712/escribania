@@ -202,8 +202,8 @@ def _armar_textos_acta(
             pct_str = formatear_porcentaje(c.porcentaje_aumento_fijo)
             objeto_completo = (
                 f"{tipo_loc} ubicado en {c.direccion_inmueble.strip()} de la localidad de {c.localidad_inmueble.strip()}, "
-                f"duración {c.plazo_meses} meses{adrema_txt}. Precio {canon_fmt} por mes con incremento del {pct_str} {adj} "
-                f"({crono['detalle_texto']}); Precio Total {formatear_monto_ar(float(crono['total_contrato']))}."
+                f"duración {c.plazo_meses} meses{adrema_txt}. Precio {canon_fmt} por mes con incremento del {pct_str} {adj}; "
+                f"Precio Total {formatear_monto_ar(float(crono['total_contrato']))}."
             )
         elif c.indice_ajuste == "SIN_AUMENTO":
             objeto_completo = (

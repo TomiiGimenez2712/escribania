@@ -459,9 +459,8 @@ def test_locacion_porcentaje_fijo_y_dgr_automatico_1pct(drive_temp: Path):
     txt_cont = _leer_todo_docx(drive_temp / "documentos" / cont_arch["ruta_relativa"])
 
     assert "15%" in txt_cert
-    assert "$287.500=" in txt_cert
-    assert "$330.625=" in txt_cert
-    assert "$380.218,75=" in txt_cert
+    assert "Precio Total $3.745.031,25=" in txt_cert
+    assert "Julio-Agosto-Septiembre" not in txt_cert  # En Certificación no va el desglose mes a mes entre paréntesis
     assert "$37.450,31=" in txt_cert  # 1% exacto automático sobre $3.745.031,25
 
     assert "incremento del 15% trimestralmente" in txt_cont

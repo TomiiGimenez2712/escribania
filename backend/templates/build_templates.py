@@ -264,87 +264,91 @@ def construir_certificacion(solo_cuerpo: bool = False) -> Path:
     col_cab = COLOR_OCULTO_CERT if solo_cuerpo else COLOR_NEGRO
 
     filas = [
-        # Fila 1: Acta y Folio
-        (0.88, WD_ROW_HEIGHT_RULE.EXACTLY, [
+        # Fila 1: Acta y Folio (y = 3.70 -> 4.64 cm)
+        (0.94, WD_ROW_HEIGHT_RULE.EXACTLY, [
             ("//RRESPONDE: al Acta Nº", 5.00, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
             ("{{ acta_numero }}", 3.85, 11.0, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.CENTER),
             ("Folio Nº", 1.50, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
             ("{{ folio_letras }}", 4.45, 10.5, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
         ]),
-        # Fila 2: Libro y Ciudad línea 1
-        (0.92, WD_ROW_HEIGHT_RULE.EXACTLY, [
+        # Fila 2: Libro y Ciudad línea 1 (y = 4.64 -> 5.70 cm)
+        (1.06, WD_ROW_HEIGHT_RULE.EXACTLY, [
             ("del Libro", 2.10, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
             ("{{ libro }}", 2.40, 11.0, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.CENTER),
             ("Autorizada en", 2.45, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
             ("{{ ciudad_linea1 }}", 7.85, 11.0, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
         ]),
-        # Fila 3: Ciudad línea 2 y Fecha
-        (0.88, WD_ROW_HEIGHT_RULE.EXACTLY, [
+        # Fila 3: Ciudad línea 2 y Fecha (y = 5.70 -> 6.64 cm)
+        (0.94, WD_ROW_HEIGHT_RULE.EXACTLY, [
             ("{{ ciudad_linea2 }}", 6.95, 11.0, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
             (", el", 0.75, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
             ("{{ fecha_larga }}", 7.10, 11.0, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
         ]),
-        # Fila 4: Escribana (en negrita como el original)
-        (0.92, WD_ROW_HEIGHT_RULE.EXACTLY, [
+        # Fila 4: Escribana en negrita (y = 6.64 -> 7.70 cm)
+        (1.06, WD_ROW_HEIGHT_RULE.EXACTLY, [
             ("por ante mí", 2.55, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
             ("{{ escribana_nombre }}", 7.85, 11.0, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT, True),
             ("Escribano/a autorizante", 4.40, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
         ]),
-        # Fila 5: Carácter y Sede línea 1
-        (0.92, WD_ROW_HEIGHT_RULE.EXACTLY, [
+        # Fila 5: Carácter y Sede línea 1 (y = 7.70 -> 8.71 cm)
+        (1.01, WD_ROW_HEIGHT_RULE.EXACTLY, [
             ("{{ escribana_caracter }}", 7.95, 11.0, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
             ("con sede notarial en", 3.65, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
             ("{{ sede_linea1 }}", 3.20, 11.0, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
         ]),
-        # Fila 6: Sede línea 2 (Santa Lucía.-)
-        (0.88, WD_ROW_HEIGHT_RULE.EXACTLY, [
+        # Fila 6: Sede línea 2 (y = 8.71 -> 9.65 cm)
+        (0.94, WD_ROW_HEIGHT_RULE.EXACTLY, [
             ("{{ sede_linea2 }}", 6.50, 11.0, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
             ("de la Provincia de Corrientes, en la que requirieron", 8.30, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
         ]),
-        # Fila 7: Rótulo comparecientes
+        # Fila 7: Rótulo comparecientes (y = 9.65 -> 10.48 cm)
         (0.83, WD_ROW_HEIGHT_RULE.EXACTLY, [
             ("La certificación la/s siguiente/s persona/s de mi conocimiento personal, doy fe.-", 14.80, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
         ]),
-        # Fila 8: CUERPO DE COMPARECIENTES (SIEMPRE VISIBLE, con negritas RichText en nombres y roles)
-        (14.30, WD_ROW_HEIGHT_RULE.AT_LEAST, [
+        # Fila 8: CUERPO DE COMPARECIENTES (y = 10.48 -> 24.99 cm)
+        (14.51, WD_ROW_HEIGHT_RULE.AT_LEAST, [
             ("{{r texto_comparecientes }}", 14.80, 10.5, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.JUSTIFY),
         ]),
-        # Fila 9: Objeto línea 1
-        (0.85, WD_ROW_HEIGHT_RULE.AT_LEAST, [
-            ("Habiendo puesto en mi presencia la/s firma/s en", 7.95, 10.0, True, COLOR_OCULTO_CERT, 24.0, True, WD_ALIGN_PARAGRAPH.LEFT),
-            ("{{ objeto_linea1 }}", 6.85, 11.0, False, COLOR_NEGRO, 24.0, True, WD_ALIGN_PARAGRAPH.LEFT),
+        # Fila 9: Objeto línea 1 (y = 24.99 -> 25.88 cm, en página 1)
+        (0.89, WD_ROW_HEIGHT_RULE.AT_LEAST, [
+            ("Habiendo puesto en mi presencia la/s firma/s en", 7.95, 10.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("{{ objeto_linea1 }}", 6.85, 11.0, False, COLOR_NEGRO, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
         ]),
-        # Fila 10: Objeto línea 2
-        (4.20, WD_ROW_HEIGHT_RULE.AT_LEAST, [
+        # Fila 10: Objeto línea 2 (empieza en pág 1 y = 25.88 cm, aprovecha los 3-4 renglones al pie de pág 1)
+        (0.39, WD_ROW_HEIGHT_RULE.AT_LEAST, [
             ("{{ objeto_linea2 }}", 14.80, 11.0, False, COLOR_NEGRO, 25.1, True, WD_ALIGN_PARAGRAPH.JUSTIFY),
         ]),
-        # Fila 11: Cargas fiscales línea 1
-        (0.88, WD_ROW_HEIGHT_RULE.AT_LEAST, [
+        # Fila 11: Espaciador superior de página 2 (no entra al pie de pág 1 -> cae en pág 2 y = 3.70 -> 7.72 cm)
+        (4.02, WD_ROW_HEIGHT_RULE.AT_LEAST, [
+            ("", 14.80, 11.0, False, COLOR_NEGRO, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
+        ]),
+        # Fila 12: Cargas fiscales línea 1 (pág 2 y = 7.72 -> 8.66 cm)
+        (0.94, WD_ROW_HEIGHT_RULE.AT_LEAST, [
             ("Cargas fiscales", 3.30, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
             ("{{ cargas_linea1 }}", 11.50, 11.0, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
         ]),
-        # Fila 12: Cargas fiscales línea 2
-        (5.90, WD_ROW_HEIGHT_RULE.AT_LEAST, [
+        # Fila 13: Cargas fiscales línea 2 (pág 2 y = 8.66 -> 14.95 cm)
+        (6.29, WD_ROW_HEIGHT_RULE.AT_LEAST, [
             ("{{ cargas_linea2 }}", 14.80, 11.0, hid_cab, col_cab, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
         ]),
-        # Fila 13: Datos en blanco
-        (0.88, WD_ROW_HEIGHT_RULE.EXACTLY, [
+        # Fila 14: Datos en blanco (pág 2 y = 14.95 -> 15.89 cm)
+        (0.94, WD_ROW_HEIGHT_RULE.EXACTLY, [
             ("El documento", 2.55, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
             ("{{ contiene_blancos_si_no }}", 2.20, 11.0, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.CENTER),
             ("Contiene", 1.95, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
             ("{{ contiene_blancos_alcance }}", 5.15, 11.0, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.CENTER),
             ("datos en blanco", 2.95, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
         ]),
-        # Fila 14: Observaciones rótulo
-        (0.95, WD_ROW_HEIGHT_RULE.EXACTLY, [
+        # Fila 15: Observaciones rótulo (pág 2 y = 15.89 -> 16.96 cm)
+        (1.07, WD_ROW_HEIGHT_RULE.EXACTLY, [
             ("Observaciones: (para el caso hacer constar lo exigido por el Art. 46 Inc. 9 puntos a)", 14.80, 10.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
         ]),
-        # Fila 15: Observaciones línea 1
-        (0.88, WD_ROW_HEIGHT_RULE.AT_LEAST, [
+        # Fila 16: Observaciones línea 1 (pág 2 y = 16.96 -> 17.85 cm)
+        (0.89, WD_ROW_HEIGHT_RULE.AT_LEAST, [
             ("c) y f) de la Resolución Nº 82/2009)", 6.00, 10.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
             ("{{ obs_linea1 }}", 8.80, 11.0, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
         ]),
-        # Fila 16: Observaciones línea 2
+        # Fila 17: Observaciones línea 2
         (2.20, WD_ROW_HEIGHT_RULE.AT_LEAST, [
             ("{{ obs_linea2 }}", 14.80, 11.0, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.JUSTIFY),
         ]),
@@ -435,13 +439,21 @@ def construir_libro(incluir_cuerpo: bool = True) -> Path:
             ("Solicitan certifique sus firmas que coloca/n en", 7.85, 10.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
             (obj_l1, 6.74, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
         ]),
-        # Fila 10: Objeto l2
-        (4.63, WD_ROW_HEIGHT_RULE.AT_LEAST, [
+        # Fila 10: Objeto l2 (en página 1, y = 25.41 -> 30.45 cm: aprovecha todos los renglones al final de hoja 1)
+        (5.04, WD_ROW_HEIGHT_RULE.AT_LEAST, [
             (obj_l2, 14.59, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.JUSTIFY),
         ]),
-        # --- SEGUNDA PÁGINA ---
-        # Fila 11: Ejemplares y datos en blanco
-        (1.01, WD_ROW_HEIGHT_RULE.EXACTLY, [
+        # Fila 11: Cierre inferior de pág 1 Legal (y = 30.46 -> 32.46 cm, deja 0.30 cm para que R12 salte a pág 2)
+        (2.00, WD_ROW_HEIGHT_RULE.EXACTLY, [
+            ("", 14.59, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
+        ]),
+        # --- SEGUNDA PÁGINA (y = 3.25 cm) ---
+        # Fila 12: Margen superior de pág 2 hasta Ejemplares (y = 3.25 -> 5.28 cm)
+        (2.03, WD_ROW_HEIGHT_RULE.EXACTLY, [
+            ("", 14.59, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
+        ]),
+        # Fila 13: Ejemplares y datos en blanco (pág 2 y = 5.28 -> 7.29 cm)
+        (2.01, WD_ROW_HEIGHT_RULE.EXACTLY, [
             ("", 4.50, 9.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
             ("{{ ejemplares }}", 1.00, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.CENTER),
             ("ejemplares", 1.75, 8.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
@@ -450,39 +462,39 @@ def construir_libro(incluir_cuerpo: bool = True) -> Path:
             ("{{ contiene_blancos_alcance }}", 2.65, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.CENTER),
             ("Datos en blanco.", 2.19, 8.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
         ]),
-        # Fila 12: Idioma
+        # Fila 14: Idioma (pág 2 y = 7.29 -> 8.30 cm)
         (1.01, WD_ROW_HEIGHT_RULE.EXACTLY, [
             ("Estando redactado en idioma", 5.00, 9.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
             ("nacional,                       no", 5.40, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
             ("Se exige la traducción previa.", 4.19, 8.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
         ]),
-        # Fila 13: Espacio
+        # Fila 15: Espacio (pág 2 y = 8.30 -> 9.31 cm)
         (1.01, WD_ROW_HEIGHT_RULE.EXACTLY, [
             ("", 14.59, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
         ]),
-        # Fila 14: Importes fiscales l1
+        # Fila 16: Importes fiscales l1 (pág 2 y = 9.31 -> 10.32 cm)
         (1.01, WD_ROW_HEIGHT_RULE.AT_LEAST, [
             ("Los importes fiscales que gravan al/los documento/s relacionado/s", 10.15, 9.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
             ("{{ cargas_libro_l1 }}", 4.44, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
         ]),
-        # Fila 15: Importes fiscales l2
+        # Fila 17: Importes fiscales l2 (pág 2 y = 10.32 -> 12.44 cm)
         (2.12, WD_ROW_HEIGHT_RULE.AT_LEAST, [
             ("{{ cargas_libro_l2 }}", 14.59, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
         ]),
-        # Fila 16: Previa lectura
-        (0.95, WD_ROW_HEIGHT_RULE.EXACTLY, [
+        # Fila 18: Previa lectura (pág 2 y = 12.44 -> 13.45 cm)
+        (1.01, WD_ROW_HEIGHT_RULE.EXACTLY, [
             ("Previa lectura y ratificación firma/n por ante mí que doy fe", 14.59, 9.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
         ]),
-        # Fila 17: Espacio para firmas
-        (5.20, WD_ROW_HEIGHT_RULE.EXACTLY, [
+        # Fila 19: Espacio para firmas (pág 2 y = 13.45 -> 19.51 cm)
+        (6.06, WD_ROW_HEIGHT_RULE.EXACTLY, [
             ("", 14.59, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
         ]),
-        # Fila 18: Folio actuación
-        (1.05, WD_ROW_HEIGHT_RULE.EXACTLY, [
+        # Fila 20: Folio actuación (pág 2 y = 19.51 -> 22.53 cm)
+        (3.02, WD_ROW_HEIGHT_RULE.EXACTLY, [
             ("Firma/s certificada/s en folio/s de Actuación Nº", 7.75, 8.5, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
             ("{{ folio_actuacion }}", 6.84, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
         ]),
-        # Fila 19: Observaciones rótulo
+        # Fila 21: Observaciones rótulo (pág 2 y = 22.53 -> 23.54 cm)
         (0.95, WD_ROW_HEIGHT_RULE.EXACTLY, [
             ("Observaciones:", 3.10, 10.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
             ("", 11.49, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
