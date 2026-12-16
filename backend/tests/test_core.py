@@ -388,6 +388,7 @@ def test_editar_acta_y_ancho_fijo_tabla(drive_temp: Path):
     cert_path = drive_temp / "documentos" / cert_arch["ruta_relativa"]
     doc = Document(str(cert_path))
     assert len(doc.tables) == 1
+    assert doc.settings.element.find(qn("w:mirrorMargins")) is not None
     tblW_cm = int(doc.tables[0]._tbl.tblPr.find(qn("w:tblW")).get(qn("w:w"))) / 566.929
     assert tblW_cm <= 14.85, f"Tabla desbordada: {tblW_cm:.2f}cm"
 

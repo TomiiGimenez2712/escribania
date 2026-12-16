@@ -41,6 +41,7 @@ def _configurar_pagina(
     b_cm: float,
     l_cm: float,
     r_cm: float,
+    espejar_margenes: bool = False,
 ) -> None:
     sec = doc.sections[0]
     sec.page_width = Cm(w_cm)
@@ -51,6 +52,10 @@ def _configurar_pagina(
     sec.right_margin = Cm(r_cm)
     sec.header_distance = Cm(1.27)
     sec.footer_distance = Cm(1.27)
+    if espejar_margenes:
+        settings = doc.settings.element
+        if settings.find(qn("w:mirrorMargins")) is None:
+            settings.append(OxmlElement("w:mirrorMargins"))
 
 
 def _crear_tabla_formulario_fijo(
@@ -255,7 +260,16 @@ def _set_cell_width(cell, width_cm: float) -> None:
 
 def construir_certificacion(solo_cuerpo: bool = False) -> Path:
     doc = Document()
-    _configurar_pagina(doc, w_cm=21.0, h_cm=29.7, t_cm=3.7, b_cm=0.75, l_cm=4.4, r_cm=1.8)
+    _configurar_pagina(
+        doc,
+        w_cm=21.0,
+        h_cm=29.7,
+        t_cm=3.7,
+        b_cm=0.75,
+        l_cm=4.4,
+        r_cm=1.8,
+        espejar_margenes=True,
+    )
     if doc.paragraphs:
         p0 = doc.paragraphs[0]
         p0._element.getparent().remove(p0._element)
@@ -348,18 +362,18 @@ def construir_certificacion(solo_cuerpo: bool = False) -> Path:
             ("c) y f) de la Resolución Nº 82/2009)", 6.00, 10.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
             ("{{ obs_linea1 }}", 8.80, 11.0, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
         ]),
-        # Fila 17: Observaciones línea 2
-        (2.20, WD_ROW_HEIGHT_RULE.AT_LEAST, [
+        # Fila 17: Observaciones línea 2 (y = 17.85 -> 24.20 cm para que la fecha al pie caiga exacta en y = 24.24 cm)
+        (6.35, WD_ROW_HEIGHT_RULE.AT_LEAST, [
             ("{{ obs_linea2 }}", 14.80, 11.0, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.JUSTIFY),
         ]),
     ]
 
     _crear_tabla_formulario_fijo(doc, ancho_total_cm=14.80, filas=filas)
 
-    # Fecha al pie
+    # Fecha al pie (en página 2, y ≈ 24.24 cm, alineada a la derecha del margen interior de 1.80..16.60 cm)
     p_pie = doc.add_paragraph()
     p_pie.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-    p_pie.paragraph_format.space_before = Pt(32)
+    p_pie.paragraph_format.space_before = Pt(0)
     p_pie.paragraph_format.space_after = Pt(0)
     r_pie = p_pie.add_run("{{ lugar_y_fecha_pie }}")
     r_pie.font.name = "Times New Roman"
@@ -380,7 +394,16 @@ def construir_certificacion(solo_cuerpo: bool = False) -> Path:
 
 def construir_libro(incluir_cuerpo: bool = True) -> Path:
     doc = Document()
-    _configurar_pagina(doc, w_cm=21.59, h_cm=35.56, t_cm=3.25, b_cm=2.8, l_cm=5.2, r_cm=1.8)
+    _configurar_pagina(
+        doc,
+        w_cm=21.59,
+        h_cm=35.56,
+        t_cm=3.25,
+        b_cm=2.8,
+        l_cm=5.2,
+        r_cm=1.8,
+        espejar_margenes=True,
+    )
     if doc.paragraphs:
         p0 = doc.paragraphs[0]
         p0._element.getparent().remove(p0._element)
