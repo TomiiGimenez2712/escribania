@@ -1,6 +1,7 @@
 import type {
   Acta,
   ActaCreate,
+  ActaUpdate,
   ArchivoGenerado,
   ConfiguracionSistema,
   CorrelativoSugerido,
@@ -90,13 +91,18 @@ export const api = {
   },
   crearActa: (data: ActaCreate) =>
     req<Acta>('/api/actas', { method: 'POST', body: JSON.stringify(data) }),
-  actualizarActa: (id: string, data: ActaCreate) =>
+  actualizarActa: (id: string, data: ActaUpdate) =>
     req<Acta>(`/api/actas/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   eliminarActa: (id: string) =>
     req<{ ok: boolean }>(`/api/actas/${id}`, { method: 'DELETE' }),
   generarIndice: (libro?: string) =>
     req<{ ok: boolean; cantidad_actas: number; archivo: ArchivoGenerado }>(
       `/api/actas/generar-indice${libro ? `?libro=${encodeURIComponent(libro)}` : ''}`,
+      { method: 'POST' },
+    ),
+  ubicarIndice: (libro?: string) =>
+    req<{ ok: boolean; archivo: string; ruta: string }>(
+      `/api/actas/indice/ubicar${libro ? `?libro=${encodeURIComponent(libro)}` : ''}`,
       { method: 'POST' },
     ),
 
@@ -109,6 +115,11 @@ export const api = {
   abrirEnWord: (rutaRelativa: string) =>
     req<{ ok: boolean; archivo: string }>(
       `/api/actas/archivos/abrir?ruta=${encodeURIComponent(rutaRelativa)}`,
+      { method: 'POST' },
+    ),
+  ubicarArchivo: (rutaRelativa: string) =>
+    req<{ ok: boolean; archivo: string; ruta: string }>(
+      `/api/actas/archivos/ubicar?ruta=${encodeURIComponent(rutaRelativa)}`,
       { method: 'POST' },
     ),
   urlDescarga: (rutaRelativa: string) =>

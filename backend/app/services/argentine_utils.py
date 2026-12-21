@@ -7,6 +7,7 @@ import calendar
 import math
 import re
 from datetime import date, timedelta
+from functools import lru_cache
 from typing import Dict, List, Optional, Tuple
 
 from num2words import num2words
@@ -140,7 +141,7 @@ def parsear_codigo_dni_argentino(codigo: str) -> Dict[str, Optional[str]]:
         "cuil": cuil,
         "sexo": sexo.value,
         "fecha_nacimiento": fecha_nac,
-        "nacionalidad": "argentina" if sexo == Sexo.FEMENINO else "argentino",
+        "nacionalidad": "argentina",
     }
 
 
@@ -384,22 +385,36 @@ def estado_civil_texto(persona: PersonaBase) -> str:
 
 
 def nacionalidad_con_genero(persona: PersonaBase) -> str:
-    nac = (persona.nacionalidad or "argentino").strip().lower()
+    """Normaliza la nacionalidad en femenino para acompañar 'de nacionalidad ...', preservando mayúscula inicial."""
+    nac_raw = (persona.nacionalidad or "argentina").strip()
+    nac_sin_prefijo = re.sub(r"^de\s+nacionalidad\s+", "", nac_raw, flags=re.IGNORECASE).strip()
+    if not nac_sin_prefijo:
+        return "argentina"
+
+    nac_low = nac_sin_prefijo.lower()
     mapa_f = {
         "argentino": "argentina",
         "boliviano": "boliviana",
         "paraguayo": "paraguaya",
         "uruguayo": "uruguaya",
         "brasileño": "brasileña",
+        "brasileno": "brasileña",
         "chileno": "chilena",
         "peruano": "peruana",
+        "venezolano": "venezolana",
+        "colombiano": "colombiana",
+        "ecuatoriano": "ecuatoriana",
+        "italiano": "italiana",
+        "español": "española",
+        "espanol": "española",
+        "mexicano": "mexicana",
     }
-    mapa_m = {v: k for k, v in mapa_f.items()}
-    if persona.sexo == Sexo.FEMENINO and nac in mapa_f:
-        return mapa_f[nac]
-    if persona.sexo == Sexo.MASCULINO and nac in mapa_m:
-        return mapa_m[nac]
-    return nac
+    if nac_low in mapa_f:
+        fem = mapa_f[nac_low]
+        if nac_sin_prefijo[0].isupper():
+            return fem[0].upper() + fem[1:]
+        return fem
+    return nac_sin_prefijo
 
 
 def hectareas_en_letras(hectareas: float) -> str:
@@ -489,18 +504,18 @@ def calcular_resumen_arrendamiento(
 
 
 def domicilio_completo(persona: PersonaBase) -> str:
-    """Evita duplicar localidad/provincia si ya viene escrita en el domicilio."""
+    """Arma el domicilio usando solo los campos cargados, evitando duplicar localidad/departamento/provincia."""
     dom = persona.domicilio.strip().rstrip(",.")
-    loc = (persona.localidad or "Santa Lucía").strip()
-    depto = (persona.departamento or "Lavalle").strip()
-    prov = (persona.provincia or "Corrientes").strip()
+    loc = (persona.localidad or "").strip()
+    depto = (persona.departamento or "").strip()
+    prov = (persona.provincia or "").strip()
 
     dom_low = dom.lower()
-    if loc.lower() in dom_low and prov.lower() in dom_low:
+    if loc and prov and loc.lower() in dom_low and prov.lower() in dom_low:
         return dom
 
     partes = [dom]
-    if loc.lower() not in dom_low:
+    if loc and loc.lower() not in dom_low:
         partes.append(f"de la ciudad de {loc}")
     if depto and depto.lower() not in dom_low:
         partes.append(f"Departamento de {depto}")
@@ -566,7 +581,7 @@ def redactar_persona_inline(
     dom = domicilio_completo(persona)
 
     nombre_fmt = f"**{nombre_completo}**" if con_negritas else nombre_completo
-    texto = f"{nombre_fmt}: D.N.I. N° {dni_fmt}{cuil_str}{nac_str}, {ec}, {nacionalidad}, {domiciliado_a} en {dom}"
+    texto = f"{nombre_fmt}: D.N.I. N° {dni_fmt}{cuil_str}{nac_str}, {ec}, de nacionalidad {nacionalidad}, {domiciliado_a} en {dom}"
     if incluir_rol:
         rol_ok = rol_con_genero(incluir_rol, persona.sexo)
         rol_fmt = f"**{rol_ok}**" if con_negritas else rol_ok
@@ -667,6 +682,46 @@ def dividir_texto_en_dos_lineas(texto: str, max_primera_linea: int) -> Tuple[str
     if corte == -1:
         corte = max_primera_linea
     return limpio[:corte].strip(), limpio[corte:].strip()
+
+
+@lru_cache(maxsize=8)
+def _cargar_fuente_medicion(font_name: str, font_size_pt: float):
+    try:
+        from PIL import ImageFont
+
+        return ImageFont.truetype(font_name, int(round(font_size_pt * 10)))
+    except Exception:
+        return None
+
+
+def dividir_texto_por_ancho_cm(
+    texto: str,
+    ancho_max_cm: float,
+    font_size_pt: float = 11.0,
+    fallback_max_chars: int = 53,
+    font_name: str = "times.ttf",
+) -> Tuple[str, str]:
+    """Divide un texto en dos líneas según el ancho real renderizado en cm sin partir palabras."""
+    limpio = " ".join((texto or "").split())
+    if not limpio:
+        return "", ""
+
+    fuente = _cargar_fuente_medicion(font_name, font_size_pt)
+    if fuente is None:
+        return dividir_texto_en_dos_lineas(limpio, fallback_max_chars)
+
+    palabras = limpio.split(" ")
+    primera: List[str] = []
+    for idx, palabra in enumerate(palabras):
+        candidato = " ".join(primera + [palabra])
+        ancho_cm = (fuente.getlength(candidato) / 10.0) * 2.54 / 72.0
+        if ancho_cm <= ancho_max_cm:
+            primera.append(palabra)
+        else:
+            if not primera:
+                return dividir_texto_en_dos_lineas(limpio, fallback_max_chars)
+            return " ".join(primera), " ".join(palabras[idx:])
+    return limpio, ""
 
 
 def estimar_advertencias_desborde(

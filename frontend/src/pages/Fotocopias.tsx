@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { CheckCircle2, Copy, Download, ExternalLink } from 'lucide-react'
+import { CheckCircle2, Copy, Download, ExternalLink, FolderOpen } from 'lucide-react'
 import { api } from '../api/client'
 import type { FotocopiaRegistro } from '../types'
 
@@ -52,6 +52,14 @@ export const Fotocopias: React.FC<FotocopiasProps> = ({ registros, onCreada }) =
     }
   }
 
+  const ubicar = async (ruta: string) => {
+    try {
+      await api.ubicarArchivo(ruta)
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'No se pudo abrir la ubicación del archivo')
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div>
@@ -78,6 +86,15 @@ export const Fotocopias: React.FC<FotocopiasProps> = ({ registros, onCreada }) =
             >
               <ExternalLink className="h-5 w-5" />
               Abrir en Word
+            </button>
+            <button
+              type="button"
+              onClick={() => ubicar(ultima.archivo_generado.ruta_relativa)}
+              className="btn-secundario"
+              title="Ir a la carpeta donde está este archivo"
+            >
+              <FolderOpen className="h-5 w-5" />
+              Ir al archivo
             </button>
             <a href={api.urlDescarga(ultima.archivo_generado.ruta_relativa)} className="btn-secundario">
               <Download className="h-5 w-5" />
@@ -165,14 +182,25 @@ export const Fotocopias: React.FC<FotocopiasProps> = ({ registros, onCreada }) =
                   </div>
                   <div className="text-sm text-slate-600 dark:text-slate-400">{r.descripcion}</div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => abrir(r.archivo_generado.ruta_relativa)}
-                  className="btn-secundario text-sm"
-                >
-                  <ExternalLink className="h-4 w-4" />
-                  Abrir en Word
-                </button>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => abrir(r.archivo_generado.ruta_relativa)}
+                    className="btn-secundario text-sm"
+                  >
+                    <ExternalLink className="h-4 w-4" />
+                    Abrir en Word
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => ubicar(r.archivo_generado.ruta_relativa)}
+                    className="btn-secundario text-sm"
+                    title="Ir a la carpeta donde está este archivo"
+                  >
+                    <FolderOpen className="h-4 w-4" />
+                    Ir al archivo
+                  </button>
+                </div>
               </div>
             ))}
           </div>

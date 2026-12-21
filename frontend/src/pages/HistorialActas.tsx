@@ -1,5 +1,15 @@
 import React, { useState } from 'react'
-import { BookOpen, Download, Edit3, ExternalLink, FileSpreadsheet, Search, Trash2 } from 'lucide-react'
+import {
+  BookOpen,
+  Download,
+  Edit3,
+  ExternalLink,
+  FileSpreadsheet,
+  FileText,
+  FolderOpen,
+  Search,
+  Trash2,
+} from 'lucide-react'
 import { api } from '../api/client'
 import type { Acta, ConfiguracionSistema } from '../types'
 
@@ -7,7 +17,7 @@ interface HistorialActasProps {
   actas: Acta[]
   config: ConfiguracionSistema | null
   onRefrescar: () => void
-  onEditarActa: (acta: Acta) => void
+  onEditarActa: (acta: Acta, soloTipoArchivo?: string | null) => void
 }
 
 export const HistorialActas: React.FC<HistorialActasProps> = ({
@@ -18,6 +28,7 @@ export const HistorialActas: React.FC<HistorialActasProps> = ({
 }) => {
   const [buscar, setBuscar] = useState('')
   const [generandoIndice, setGenerandoIndice] = useState(false)
+  const [ubicandoIndice, setUbicandoIndice] = useState(false)
 
   const filtradas = actas.filter((a) => {
     if (!buscar.trim()) return true
@@ -38,6 +49,14 @@ export const HistorialActas: React.FC<HistorialActasProps> = ({
     }
   }
 
+  const ubicarArchivo = async (ruta: string) => {
+    try {
+      await api.ubicarArchivo(ruta)
+    } catch (e) {
+      alert(e instanceof Error ? e.message : 'No se pudo abrir la ubicación del archivo')
+    }
+  }
+
   const generarYAbrirIndice = async () => {
     setGenerandoIndice(true)
     try {
@@ -47,6 +66,17 @@ export const HistorialActas: React.FC<HistorialActasProps> = ({
       alert(e instanceof Error ? e.message : 'No se pudo generar el índice')
     } finally {
       setGenerandoIndice(false)
+    }
+  }
+
+  const ubicarIndice = async () => {
+    setUbicandoIndice(true)
+    try {
+      await api.ubicarIndice(config?.libro_actual || 'VIII')
+    } catch (e) {
+      alert(e instanceof Error ? e.message : 'No se pudo abrir la ubicación del índice')
+    } finally {
+      setUbicandoIndice(false)
     }
   }
 
@@ -64,21 +94,33 @@ export const HistorialActas: React.FC<HistorialActasProps> = ({
         <div>
           <h2 className="text-3xl font-extrabold text-slate-900 dark:text-white">Historial de Actas e Índice</h2>
           <p className="mt-1 text-base text-slate-600 dark:text-slate-400">
-            Buscá cualquier acta por apellido, número o foja, abrí sus Word o imprimí el Índice del Libro actualizado.
+            Buscá cualquier acta, abrí o ubicá cada archivo en su carpeta, y editá individualmente sin pisar cambios manuales en Word.
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={generarYAbrirIndice}
-          disabled={generandoIndice}
-          className="btn-exito"
-        >
-          <FileSpreadsheet className="h-5 w-5" />
-          {generandoIndice
-            ? 'Generando Índice...'
-            : `Abrir Índice del Libro ${config?.libro_actual || 'VIII'} en Word`}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={generarYAbrirIndice}
+            disabled={generandoIndice}
+            className="btn-exito"
+          >
+            <FileSpreadsheet className="h-5 w-5" />
+            {generandoIndice
+              ? 'Generando Índice...'
+              : `Abrir Índice del Libro ${config?.libro_actual || 'VIII'} en Word`}
+          </button>
+          <button
+            type="button"
+            onClick={ubicarIndice}
+            disabled={ubicandoIndice}
+            className="btn-secundario"
+            title={`Abrir la carpeta donde está guardado el Índice del Libro ${config?.libro_actual || 'VIII'}`}
+          >
+            <FolderOpen className="h-5 w-5" />
+            {ubicandoIndice ? 'Abriendo...' : 'Ir al Índice'}
+          </button>
+        </div>
       </div>
 
       {/* Buscador */}
@@ -125,16 +167,17 @@ export const HistorialActas: React.FC<HistorialActasProps> = ({
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => onEditarActa(a)}
+                    onClick={() => onEditarActa(a, null)}
                     className="btn-secundario text-sm"
+                    title="Abrir el formulario del acta y elegir qué archivos Word regenerar"
                   >
                     <Edit3 className="h-4 w-4" />
-                    Editar y regenerar Word
+                    Editar acta
                   </button>
                   <button
                     type="button"
                     onClick={() => eliminar(a)}
-                    className="rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                    className="rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50"
                     title="Eliminar registro del historial"
                   >
                     <Trash2 className="h-5 w-5" />
@@ -142,24 +185,66 @@ export const HistorialActas: React.FC<HistorialActasProps> = ({
                 </div>
               </div>
 
-              <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+              <div className="space-y-2 border-t border-slate-100 pt-3 dark:border-slate-800">
                 {a.archivos_generados.map((arch) => (
-                  <div key={arch.ruta_relativa} className="inline-flex overflow-hidden rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800">
-                    <button
-                      type="button"
-                      onClick={() => abrirEnWord(arch.ruta_relativa)}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-bold text-notaria-700 hover:bg-notaria-50 dark:text-sky-300 dark:hover:bg-slate-700"
-                    >
-                      <ExternalLink className="h-4 w-4" />
-                      {arch.etiqueta}
-                    </button>
-                    <a
-                      href={api.urlDescarga(arch.ruta_relativa)}
-                      className="inline-flex items-center border-l border-slate-200 px-2.5 text-slate-500 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700"
-                      title="Descargar archivo .docx"
-                    >
-                      <Download className="h-4 w-4" />
-                    </a>
+                  <div
+                    key={arch.ruta_relativa}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 dark:border-slate-700 dark:bg-slate-800/70"
+                  >
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <FileText className="h-4 w-4 shrink-0 text-notaria-600 dark:text-sky-400" />
+                      <div className="min-w-0">
+                        <div className="text-sm font-bold text-slate-900 dark:text-white">
+                          {arch.etiqueta}
+                        </div>
+                        <div
+                          className="truncate text-xs text-slate-500 dark:text-slate-400"
+                          title={arch.ruta_relativa}
+                        >
+                          {arch.ruta_relativa}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => abrirEnWord(arch.ruta_relativa)}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-notaria-200 bg-white px-2.5 py-1.5 text-xs font-bold text-notaria-700 hover:bg-notaria-50 dark:border-slate-600 dark:bg-slate-800 dark:text-sky-300 dark:hover:bg-slate-700"
+                        title="Abrir este archivo en Microsoft Word"
+                      >
+                        <ExternalLink className="h-3.5 w-3.5" />
+                        Abrir en Word
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => onEditarActa(a, arch.tipo_archivo)}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-bold text-amber-800 hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-950/50 dark:text-amber-300 dark:hover:bg-amber-900/50"
+                        title={`Editar y regenerar únicamente ${arch.etiqueta}, sin modificar los demás archivos del acta`}
+                      >
+                        <Edit3 className="h-3.5 w-3.5" />
+                        Editar solo este
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => ubicarArchivo(arch.ruta_relativa)}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                        title="Ir a la carpeta en Windows donde está guardado este archivo"
+                      >
+                        <FolderOpen className="h-3.5 w-3.5" />
+                        Ir al archivo
+                      </button>
+
+                      <a
+                        href={api.urlDescarga(arch.ruta_relativa)}
+                        className="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+                        title="Descargar archivo .docx"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                      </a>
+                    </div>
                   </div>
                 ))}
               </div>

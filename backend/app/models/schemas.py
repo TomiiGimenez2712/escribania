@@ -62,11 +62,11 @@ class PersonaBase(BaseModel):
     nupcias: Optional[str] = Field(default="primeras nupcias", description="Ej: primeras nupcias, segundas nupcias")
     conyuge_nombre: Optional[str] = Field(default=None, description="Nombre del cónyuge si es casado/a o divorciado/a")
     padres: Optional[str] = Field(default=None, description="Ej: Rosa Dominga Molina y Juan Carlos Galarza")
-    nacionalidad: str = Field(default="argentino")
+    nacionalidad: str = Field(default="argentina")
     domicilio: str = Field(..., min_length=2, description="Calle/Barrio y altura")
-    localidad: str = Field(default="Santa Lucía")
-    departamento: str = Field(default="Lavalle")
-    provincia: str = Field(default="Corrientes")
+    localidad: str = Field(default="")
+    departamento: str = Field(default="")
+    provincia: str = Field(default="")
     telefono: Optional[str] = Field(default=None)
     email: Optional[str] = Field(default=None)
     es_frecuente: bool = Field(default=False, description="Destacar como propietario/cliente habitual")
@@ -96,12 +96,17 @@ class InmuebleBase(BaseModel):
     localidad: str = Field(default="Santa Lucía")
     departamento: str = Field(default="Lavalle")
     provincia: str = Field(default="Corrientes")
-    tipo_inmueble: str = Field(default="vivienda", description="vivienda, departamento, local comercial, etc.")
+    tipo_inmueble: str = Field(default="vivienda", description="vivienda, departamento, local comercial, campo rural, etc.")
     adrema: Optional[str] = Field(default=None, description="Ej: L1-3789-1")
     manzana_lote: Optional[str] = Field(default=None, description="Ej: Manzana 36, Lote 1b")
     descripcion_ambientes: Optional[str] = Field(default=None, description="Compartimientos / ambientes")
     inventario_muebles: Optional[str] = Field(default=None, description="Bienes muebles y artefactos incluidos")
     capacidad_maxima: Optional[int] = Field(default=None, description="Capacidad máxima de personas (modelo La Única)")
+    mensura_parcela: Optional[str] = Field(default=None, description="Para campos rurales: Mensura / Parcela")
+    hectareas: Optional[float] = Field(default=None, description="Para campos rurales: Superficie en hectáreas")
+    superficie_texto: Optional[str] = Field(default=None, description="Para campos rurales: Superficie exacta en texto")
+    linderos: Optional[str] = Field(default=None, description="Para campos rurales: Linderos")
+    es_frecuente: bool = Field(default=False, description="Destacar como inmueble habitual")
 
 
 class InmuebleCreate(InmuebleBase):
@@ -173,11 +178,16 @@ class DatosContrato(BaseModel):
     sellado_ya_pagado: bool = Field(default=False, description="Si se adjunta comprobante de pago de sellos")
     servicios_a_cargo: str = Field(default="Aguas de Corrientes S.A., energía eléctrica (D.P.E.C.) y cualquier otro servicio que solicite voluntariamente")
     en_venta_clausula: bool = Field(default=False)
+    clausula_extra: Optional[str] = Field(
+        default=None,
+        description="Cláusula(s) adicional(es) opcional(es) para agregar al contrato",
+    )
 
 
 class DatosArrendamiento(BaseModel):
     generar_contrato_docx: bool = True
     no_es_de_autoria: bool = False
+    inmueble_id: Optional[str] = None
     tipo_explotacion: str = Field(default="horticola", description="horticola, ganadera o mixta")
     ubicacion_campo: str = Field(
         default="Paraje San José, Primera Sección del Departamento de Lavalle, Provincia de Corrientes"
@@ -245,6 +255,16 @@ class ActaCreate(BaseModel):
     datos_cartilla: Optional[DatosCartilla] = None
     datos_otro: Optional[DatosAutorizacionOtro] = None
     observaciones_adicionales: Optional[str] = None
+
+
+class ActaUpdate(ActaCreate):
+    tipos_a_regenerar: Optional[List[str]] = Field(
+        default=None,
+        description=(
+            "Lista opcional de tipo_archivo a regenerar (ej: ['certificacion'], ['contrato']). "
+            "Si es None, se regeneran todos los documentos del acta."
+        ),
+    )
 
 
 class ArchivoGenerado(BaseModel):

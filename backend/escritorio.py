@@ -105,7 +105,10 @@ def main() -> None:
         pass
 
     puerto = _buscar_puerto_libre(8745)
-    url = f"http://127.0.0.1:{puerto}"
+    base_url = f"http://127.0.0.1:{puerto}"
+    index_dist = PROJECT_ROOT / "frontend" / "dist" / "index.html"
+    version_ui = int(index_dist.stat().st_mtime) if index_dist.is_file() else int(time.time())
+    url = f"{base_url}/?v={version_ui}"
 
     config = uvicorn.Config(
         app,
@@ -118,7 +121,7 @@ def main() -> None:
     hilo_srv = threading.Thread(target=server.run, daemon=True)
     hilo_srv.start()
 
-    if not _esperar_servidor(f"{url}/api/salud"):
+    if not _esperar_servidor(f"{base_url}/api/salud"):
         _mostrar_error_windows(
             f"El servidor local no respondió a tiempo.\nRevise el archivo de registro: {LOG_FILE}"
         )

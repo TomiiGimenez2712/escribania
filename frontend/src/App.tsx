@@ -23,6 +23,7 @@ export default function App() {
   const [seccion, setSeccion] = useState<Seccion>('inicio')
   const [tipoActaInicial, setTipoActaInicial] = useState<TipoActa>('formulario_08')
   const [actaEditando, setActaEditando] = useState<Acta | null>(null)
+  const [tipoArchivoEditando, setTipoArchivoEditando] = useState<string | null>(null)
 
   const [config, setConfig] = useState<ConfiguracionSistema | null>(null)
   const [sync, setSync] = useState<EstadoSincronizacion | null>(null)
@@ -65,12 +66,14 @@ export default function App() {
 
   const iniciarTramite = (tipo: TipoActa) => {
     setActaEditando(null)
+    setTipoArchivoEditando(null)
     setTipoActaInicial(tipo)
     setSeccion('nueva_acta')
   }
 
-  const editarActa = (acta: Acta) => {
+  const editarActa = (acta: Acta, soloTipoArchivo: string | null = null) => {
     setActaEditando(acta)
+    setTipoArchivoEditando(soloTipoArchivo)
     setTipoActaInicial(acta.tipo)
     setSeccion('nueva_acta')
   }
@@ -87,7 +90,10 @@ export default function App() {
     <Layout
       seccion={seccion}
       onCambiarSeccion={(s) => {
-        if (s !== 'nueva_acta') setActaEditando(null)
+        if (s !== 'nueva_acta') {
+          setActaEditando(null)
+          setTipoArchivoEditando(null)
+        }
         setSeccion(s)
         cargarTodo()
       }}
@@ -110,6 +116,7 @@ export default function App() {
         <NuevaActa
           tipoInicial={tipoActaInicial}
           actaEditando={actaEditando}
+          tipoArchivoInicial={tipoArchivoEditando}
           config={config}
           correlativo={correlativo}
           personas={personas}
@@ -117,6 +124,7 @@ export default function App() {
           onActaCreada={() => cargarTodo()}
           onCancelarEdicion={() => {
             setActaEditando(null)
+            setTipoArchivoEditando(null)
             setSeccion('historial')
           }}
         />

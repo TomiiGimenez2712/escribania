@@ -60,6 +60,11 @@ export interface InmuebleBase {
   descripcion_ambientes?: string | null
   inventario_muebles?: string | null
   capacidad_maxima?: number | null
+  mensura_parcela?: string | null
+  hectareas?: number | null
+  superficie_texto?: string | null
+  linderos?: string | null
+  es_frecuente?: boolean
 }
 
 export interface Inmueble extends InmuebleBase {
@@ -122,11 +127,13 @@ export interface DatosContrato {
   sellado_ya_pagado: boolean
   servicios_a_cargo: string
   en_venta_clausula: boolean
+  clausula_extra?: string | null
 }
 
 export interface DatosArrendamiento {
   generar_contrato_docx: boolean
   no_es_de_autoria: boolean
+  inmueble_id?: string | null
   tipo_explotacion: 'horticola' | 'ganadera' | 'mixta'
   ubicacion_campo: string
   mensura_parcela?: string | null
@@ -194,6 +201,10 @@ export interface ActaCreate {
   datos_cartilla?: DatosCartilla | null
   datos_otro?: DatosAutorizacionOtro | null
   observaciones_adicionales?: string | null
+}
+
+export interface ActaUpdate extends ActaCreate {
+  tipos_a_regenerar?: string[] | null
 }
 
 export interface Acta extends ActaCreate {

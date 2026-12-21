@@ -27,11 +27,11 @@ export function personaVacia(): PersonaBase {
     nupcias: 'primeras nupcias',
     conyuge_nombre: '',
     padres: '',
-    nacionalidad: 'argentino',
+    nacionalidad: 'Argentina',
     domicilio: '',
-    localidad: 'Santa Lucía',
-    departamento: 'Lavalle',
-    provincia: 'Corrientes',
+    localidad: '',
+    departamento: '',
+    provincia: '',
     telefono: '',
     email: '',
     es_frecuente: false,
@@ -39,8 +39,10 @@ export function personaVacia(): PersonaBase {
   }
 }
 
-function ajustarNacionalidadPorSexo(nacionalidadActual: string, sexo: Sexo): string {
-  const nac = (nacionalidadActual || 'argentino').trim().toLowerCase()
+function normalizarNacionalidadFemenina(nacionalidadActual: string): string {
+  const raw = (nacionalidadActual || '').trim()
+  if (!raw) return 'argentina'
+  const nac = raw.toLowerCase()
   const mapaF: Record<string, string> = {
     argentino: 'argentina',
     boliviano: 'boliviana',
@@ -52,12 +54,15 @@ function ajustarNacionalidadPorSexo(nacionalidadActual: string, sexo: Sexo): str
     peruano: 'peruana',
     venezolano: 'venezolana',
     colombiano: 'colombiana',
+    ecuatoriano: 'ecuatoriana',
+    italiano: 'italiana',
+    español: 'española',
+    espanol: 'española',
+    mexicano: 'mexicana',
   }
-  const mapaM: Record<string, string> = Object.fromEntries(
-    Object.entries(mapaF).map(([k, v]) => [v, k]),
-  )
-  if (sexo === 'F') return mapaF[nac] || nacionalidadActual || 'argentina'
-  return mapaM[nac] || nacionalidadActual || 'argentino'
+  const fem = mapaF[nac]
+  if (!fem) return raw
+  return raw[0] === raw[0].toUpperCase() ? fem[0].toUpperCase() + fem.slice(1) : fem
 }
 
 export const PersonaFormCard: React.FC<PersonaFormCardProps> = ({
@@ -108,11 +113,11 @@ export const PersonaFormCard: React.FC<PersonaFormCardProps> = ({
         nupcias: per.nupcias || 'primeras nupcias',
         conyuge_nombre: per.conyuge_nombre || '',
         padres: per.padres || '',
-        nacionalidad: per.nacionalidad || 'argentino',
+        nacionalidad: normalizarNacionalidadFemenina(per.nacionalidad || 'argentina'),
         domicilio: per.domicilio,
-        localidad: per.localidad || 'Santa Lucía',
-        departamento: per.departamento || 'Lavalle',
-        provincia: per.provincia || 'Corrientes',
+        localidad: per.localidad || '',
+        departamento: per.departamento || '',
+        provincia: per.provincia || '',
         telefono: per.telefono || '',
         email: per.email || '',
         es_frecuente: per.es_frecuente,
@@ -332,11 +337,7 @@ export const PersonaFormCard: React.FC<PersonaFormCardProps> = ({
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
-              onClick={() =>
-                aplicarCuilSincrono(p.dni, 'M', {
-                  nacionalidad: ajustarNacionalidadPorSexo(p.nacionalidad, 'M'),
-                })
-              }
+              onClick={() => aplicarCuilSincrono(p.dni, 'M')}
               className={`rounded-xl border-2 px-3 py-3 text-sm font-bold transition ${
                 p.sexo === 'M'
                   ? 'border-notaria-600 bg-notaria-600 text-white shadow-sm dark:border-sky-500 dark:bg-sky-600'
@@ -347,11 +348,7 @@ export const PersonaFormCard: React.FC<PersonaFormCardProps> = ({
             </button>
             <button
               type="button"
-              onClick={() =>
-                aplicarCuilSincrono(p.dni, 'F', {
-                  nacionalidad: ajustarNacionalidadPorSexo(p.nacionalidad, 'F'),
-                })
-              }
+              onClick={() => aplicarCuilSincrono(p.dni, 'F')}
               className={`rounded-xl border-2 px-3 py-3 text-sm font-bold transition ${
                 p.sexo === 'F'
                   ? 'border-notaria-600 bg-notaria-600 text-white shadow-sm dark:border-sky-500 dark:bg-sky-600'
@@ -429,8 +426,8 @@ export const PersonaFormCard: React.FC<PersonaFormCardProps> = ({
           )}
         </div>
 
-        <div>
-          <label className="etiqueta-campo">Domicilio (calle/barrio y altura) *</label>
+        <div className="md:col-span-2">
+          <label className="etiqueta-campo">Domicilio (calle/barrio y altura, o domicilio completo) *</label>
           <input
             type="text"
             required
@@ -441,31 +438,87 @@ export const PersonaFormCard: React.FC<PersonaFormCardProps> = ({
           />
         </div>
         <div>
-          <label className="etiqueta-campo">Localidad</label>
-          <input
-            type="text"
-            value={p.localidad}
-            onChange={(e) => actualizarPersona({ localidad: e.target.value })}
-            className="input-campo"
-          />
-        </div>
-        <div>
-          <label className="etiqueta-campo">Nacionalidad</label>
+          <label className="etiqueta-campo">De nacionalidad</label>
           <input
             type="text"
             list={`nacionalidades-${titulo}`}
             value={p.nacionalidad}
             onChange={(e) => actualizarPersona({ nacionalidad: e.target.value })}
-            placeholder="argentino / boliviano / paraguayo"
+            placeholder="Argentina / Boliviana / Paraguaya"
             className="input-campo"
           />
           <datalist id={`nacionalidades-${titulo}`}>
-            <option value={p.sexo === 'F' ? 'argentina' : 'argentino'} />
-            <option value={p.sexo === 'F' ? 'boliviana' : 'boliviano'} />
-            <option value={p.sexo === 'F' ? 'paraguaya' : 'paraguayo'} />
-            <option value={p.sexo === 'F' ? 'uruguaya' : 'uruguayo'} />
-            <option value={p.sexo === 'F' ? 'brasileña' : 'brasileño'} />
+            <option value="Argentina" />
+            <option value="Boliviana" />
+            <option value="Paraguaya" />
+            <option value="Uruguaya" />
+            <option value="Brasileña" />
+            <option value="Chilena" />
+            <option value="Peruana" />
           </datalist>
+        </div>
+
+        <div>
+          <label className="etiqueta-campo flex items-center justify-between gap-2">
+            <span>Localidad (opcional)</span>
+            <span className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() =>
+                  actualizarPersona({
+                    localidad: 'Santa Lucía',
+                    departamento: 'Lavalle',
+                    provincia: 'Corrientes',
+                  })
+                }
+                className="text-xs font-bold text-notaria-600 hover:underline dark:text-sky-400"
+              >
+                Santa Lucía
+              </button>
+              {(p.localidad || p.departamento || p.provincia) && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    actualizarPersona({
+                      localidad: '',
+                      departamento: '',
+                      provincia: '',
+                    })
+                  }
+                  className="text-xs font-semibold text-slate-500 hover:underline dark:text-slate-400"
+                >
+                  Limpiar
+                </button>
+              )}
+            </span>
+          </label>
+          <input
+            type="text"
+            value={p.localidad}
+            onChange={(e) => actualizarPersona({ localidad: e.target.value })}
+            placeholder="Ej: Santa Lucía, Goya..."
+            className="input-campo"
+          />
+        </div>
+        <div>
+          <label className="etiqueta-campo">Departamento (opcional)</label>
+          <input
+            type="text"
+            value={p.departamento}
+            onChange={(e) => actualizarPersona({ departamento: e.target.value })}
+            placeholder="Ej: Lavalle, Goya..."
+            className="input-campo"
+          />
+        </div>
+        <div>
+          <label className="etiqueta-campo">Provincia (opcional)</label>
+          <input
+            type="text"
+            value={p.provincia}
+            onChange={(e) => actualizarPersona({ provincia: e.target.value })}
+            placeholder="Ej: Corrientes"
+            className="input-campo"
+          />
         </div>
       </div>
 

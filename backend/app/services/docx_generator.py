@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from datetime import date
 from pathlib import Path
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Set, Tuple
 
 from docxtpl import DocxTemplate
 
@@ -29,6 +29,7 @@ from backend.app.services.argentine_utils import (
     calcular_resumen_arrendamiento,
     dia_a_letras,
     dividir_texto_en_dos_lineas,
+    dividir_texto_por_ancho_cm,
     estimar_advertencias_desborde,
     fecha_corta_barra,
     fecha_en_letras_contrato,
@@ -58,6 +59,18 @@ def _render_plantilla(nombre_plantilla: str, contexto: Dict[str, object], destin
     tpl = DocxTemplate(str(TEMPLATES_DIR / nombre_plantilla))
     tpl.render(contexto)
     tpl.save(str(destino))
+
+
+def _armar_clausulas_extra_rt(
+    texto: Optional[str],
+    font_name: str,
+    font_size_pt: float,
+) -> List[object]:
+    """Convierte texto libre de cláusulas adicionales en una lista de párrafos RichText."""
+    if not texto or not texto.strip():
+        return []
+    lineas = [ln.strip() for ln in texto.splitlines() if ln.strip()]
+    return [texto_a_richtext_con_negritas(ln, font_name, font_size_pt) for ln in lineas]
 
 
 def _etiquetas_genero_parte(persona: PersonaBase, rol_base: str) -> Dict[str, str]:
@@ -121,6 +134,7 @@ def _armar_textos_acta(
     # Defaults
     objeto_completo = ""
     cargas_texto = "No corresponde debido a la gratuidad del acto."
+    cargas_texto_libro: Optional[str] = None
     contiene_blancos = False
     observaciones = "La presente certificación no juzga sobre el contenido ni la forma del documento anexo."
     resumen_doc = acta.tipo.value
@@ -231,6 +245,9 @@ def _armar_textos_acta(
                 f"Se retiene la suma de {formatear_monto_ar(dgr_monto)}, conforme a las normas legales vigentes, "
                 f"para ser abonado a cuenta de la D.G.R. Corrientes, dentro del plazo legal."
             )
+            cargas_texto_libro = (
+                f"Se retiene la suma de {formatear_monto_ar(dgr_monto)}, conforme a las normas legales vigentes."
+            )
         else:
             cargas_texto = "Impuesto de Sellos conforme normativa vigente de D.G.R. Corrientes."
 
@@ -299,6 +316,9 @@ def _armar_textos_acta(
                 f"Se retiene la suma de {formatear_monto_ar(dgr_monto)}, conforme a las normas legales vigentes, "
                 f"para ser abonado a cuenta de la D.G.R. Corrientes, dentro del plazo legal."
             )
+            cargas_texto_libro = (
+                f"Se retiene la suma de {formatear_monto_ar(dgr_monto)}, conforme a las normas legales vigentes."
+            )
         else:
             cargas_texto = "Impuesto de Sellos conforme normativa vigente de D.G.R. Corrientes."
 
@@ -345,10 +365,20 @@ def _armar_textos_acta(
         observaciones = f"{observaciones} {acta.observaciones_adicionales.strip()}"
 
     # Dividir limpiamente sin partir palabras a la mitad
-    objeto_l1, objeto_l2 = dividir_texto_en_dos_lineas(objeto_completo, 38)
-    cargas_l1, cargas_l2 = dividir_texto_en_dos_lineas(cargas_texto, 60)
-    cargas_lib_l1, cargas_lib_l2 = dividir_texto_en_dos_lineas(cargas_texto, 24)
-    obs_l1, obs_l2 = dividir_texto_en_dos_lineas(observaciones, 46)
+    objeto_l1, objeto_l2 = dividir_texto_en_dos_lineas(objeto_completo, 35)
+    cargas_l1, cargas_l2 = dividir_texto_en_dos_lineas(cargas_texto, 58)
+    # Celda de 3.84 cm (10.5 pt) en Libro tras "relacionado/s": 3.68 cm útiles evitan pisar el texto y desbordar
+    cargas_lib_l1, cargas_lib_l2 = dividir_texto_por_ancho_cm(
+        cargas_texto_libro or cargas_texto, ancho_max_cm=3.68, font_size_pt=10.5, fallback_max_chars=21
+    )
+    # Hoja Verde: celda de 8.25 cm a 10.5 pt (8.10 cm útiles -> incluye "contenido" en la línea superior)
+    obs_l1, obs_l2 = dividir_texto_por_ancho_cm(
+        observaciones, ancho_max_cm=8.10, font_size_pt=10.5, fallback_max_chars=53
+    )
+    # Libro: celda de 9.34 cm a 10.5 pt tras "de la Resolución Nº 82/2009)." (9.15 cm útiles)
+    obs_lib_l1, obs_lib_l2 = dividir_texto_por_ancho_cm(
+        observaciones, ancho_max_cm=9.15, font_size_pt=10.5, fallback_max_chars=58
+    )
 
     otorgantes_resumen = ", ".join(
         f"{c.persona.apellido.strip().title()} {c.persona.nombre.strip().title()}"
@@ -400,6 +430,8 @@ def _armar_textos_acta(
         "cargas_libro_l2": cargas_lib_l2,
         "obs_linea1": obs_l1,
         "obs_linea2": obs_l2,
+        "obs_libro_linea1": obs_lib_l1,
+        "obs_libro_linea2": obs_lib_l2,
         "observaciones_libro": observaciones,
         "folio_actuacion": acta.folio_actuacion.strip(),
         "lugar_y_fecha_pie": f"{cfg.ciudad_defecto}, {cfg.provincia_defecto}, {fecha_larga(acta.fecha)}.-",
@@ -412,8 +444,13 @@ def generar_documentos_acta(
     acta: ActaCreate,
     cfg: ConfiguracionSistema,
     documentos_root: Path,
+    solo_tipos: Optional[Set[str]] = None,
 ) -> Tuple[List[ArchivoGenerado], str, str, List[str]]:
-    """Genera todos los .docx sincronizados de un Acta dentro de la carpeta de Google Drive."""
+    """Genera los .docx de un Acta dentro de la carpeta de Google Drive.
+
+    Si `solo_tipos` se indica, únicamente se generan/sobrescriben los documentos
+    cuyo `tipo_archivo` esté incluido en ese conjunto, dejando intactos los demás.
+    """
     contexto, otorgantes_resumen, resumen_doc, advertencias = _armar_textos_acta(acta, cfg)
     anio_str = str(acta.fecha.year)
     libro_slug = _slug_archivo(acta.libro, 10)
@@ -423,7 +460,12 @@ def generar_documentos_acta(
 
     generados: List[ArchivoGenerado] = []
 
+    def debe_generar(tipo_archivo: str) -> bool:
+        return solo_tipos is None or tipo_archivo in solo_tipos
+
     def registrar(etiqueta: str, subcarpeta: str, nombre: str, tipo_archivo: str, plantilla: str, ctx: Dict[str, object]):
+        if not debe_generar(tipo_archivo):
+            return
         rel = Path(anio_str) / subcarpeta / nombre
         destino = documentos_root / rel
         _render_plantilla(plantilla, ctx, destino)
@@ -477,7 +519,8 @@ def generar_documentos_acta(
 
     # 3. Contrato de Comodato o Locación (si corresponde)
     if (
-        acta.tipo in (TipoActa.COMODATO, TipoActa.LOCACION_VIVIENDA, TipoActa.LOCACION_COMERCIAL)
+        debe_generar("contrato")
+        and acta.tipo in (TipoActa.COMODATO, TipoActa.LOCACION_VIVIENDA, TipoActa.LOCACION_COMERCIAL)
         and acta.datos_contrato
         and acta.datos_contrato.generar_contrato_docx
         and len(acta.comparecientes) >= 2
@@ -539,6 +582,7 @@ def generar_documentos_acta(
                 "capacidad_maxima_personas": c.capacidad_maxima_personas,
                 "comodatario_contacto": " y ".join(contacto_partes),
                 "es_comercial": es_comercial,
+                "clausulas_extra": _armar_clausulas_extra_rt(c.clausula_extra, fuente_c, tam_c),
                 "ejemplares_letras": numero_a_letras(acta.ejemplares),
             }
             plantilla_c = (
@@ -623,6 +667,7 @@ def generar_documentos_acta(
                 ) if garante else "",
                 "recibo_sueldo_garante": (garante.recibo_sueldo_garante or "").strip() if garante else "",
                 "en_venta_clausula": c.en_venta_clausula,
+                "clausulas_extra": _armar_clausulas_extra_rt(c.clausula_extra, "Times New Roman", 11.0),
                 "ejemplares_letras": numero_a_letras(acta.ejemplares),
             }
             es_com = acta.tipo == TipoActa.LOCACION_COMERCIAL
@@ -637,7 +682,8 @@ def generar_documentos_acta(
 
     # 3B. Contrato de Arrendamiento Rural (Ley 13.246)
     if (
-        acta.tipo == TipoActa.ARRENDAMIENTO_RURAL
+        debe_generar("contrato")
+        and acta.tipo == TipoActa.ARRENDAMIENTO_RURAL
         and acta.datos_arrendamiento
         and acta.datos_arrendamiento.generar_contrato_docx
         and len(acta.comparecientes) >= 2
@@ -788,6 +834,7 @@ def generar_documentos_acta(
             "texto_clausula_mejoras": txt_mejoras,
             "incluye_bajada_luz": ar.incluye_bajada_luz,
             "clausula_extra": (ar.clausula_extra or "").strip(),
+            "clausulas_extra": _armar_clausulas_extra_rt(ar.clausula_extra, "Times New Roman", 11.5),
             "ejemplares_letras": numero_a_letras(acta.ejemplares),
         }
         registrar(
@@ -801,7 +848,8 @@ def generar_documentos_acta(
 
     # 4. Constancia de Tenencia en Trámite (opcional en Formulario 08)
     if (
-        acta.tipo == TipoActa.FORMULARIO_08
+        debe_generar("constancia")
+        and acta.tipo == TipoActa.FORMULARIO_08
         and acta.datos_f08
         and acta.datos_f08.generar_constancia_tramite
     ):
@@ -840,7 +888,8 @@ def generar_documentos_acta(
 
     # 5. Autorización parental para menor (opcional en Cartilla)
     if (
-        acta.tipo == TipoActa.CARTILLA_INGRESO
+        debe_generar("autorizacion")
+        and acta.tipo == TipoActa.CARTILLA_INGRESO
         and acta.datos_cartilla
         and acta.datos_cartilla.es_menor_con_autorizacion
         and acta.datos_cartilla.generar_autorizacion_docx
@@ -924,6 +973,12 @@ def generar_fotocopia_docx(
     )
 
 
+def ruta_relativa_indice_libro(libro: str, anio: Optional[int] = None) -> Path:
+    anio_str = str(anio or date.today().year)
+    nombre = f"INDICE_LIBRO_{_slug_archivo(libro, 10)}.docx"
+    return Path(anio_str) / "Indices" / nombre
+
+
 def generar_indice_libro_docx(
     libro: str,
     actas: list,
@@ -949,9 +1004,8 @@ def generar_indice_libro_docx(
         "fecha_generacion": fecha_corta_barra(date.today()),
         "filas": filas,
     }
-    anio = str(date.today().year)
-    nombre = f"INDICE_LIBRO_{_slug_archivo(libro, 10)}.docx"
-    rel = Path(anio) / "Indices" / nombre
+    rel = ruta_relativa_indice_libro(libro)
+    nombre = rel.name
     _render_plantilla("indice_libro.docx", ctx, documentos_root / rel)
 
     return ArchivoGenerado(

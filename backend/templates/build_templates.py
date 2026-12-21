@@ -65,9 +65,10 @@ def _crear_tabla_formulario_fijo(
         Tuple[
             Optional[float],
             WD_ROW_HEIGHT_RULE,
-            List[Tuple[str, float, float, bool, Optional[RGBColor], Optional[float], bool, WD_ALIGN_PARAGRAPH]],
+            List[Tuple],
         ]
     ],
+    filas_salto_pagina: Optional[set] = None,
 ) -> None:
     """Construye una ÚNICA tabla Word con ancho fijo exacto (`tblLayout=fixed`) usando
     celdas independientes por fila mediante `<w:tcW>` y `<w:gridSpan>` exactos.
@@ -149,7 +150,7 @@ def _crear_tabla_formulario_fijo(
         WD_ALIGN_PARAGRAPH.JUSTIFY: "both",
     }
 
-    for h_cm, h_rule, specs_norm in filas_norm:
+    for row_idx, (h_cm, h_rule, specs_norm) in enumerate(filas_norm):
         tr = OxmlElement("w:tr")
         if h_cm is not None:
             trPr = OxmlElement("w:trPr")
@@ -159,7 +160,7 @@ def _crear_tabla_formulario_fijo(
             trPr.append(trH)
             tr.append(trPr)
 
-        for spec, x_ini, x_fin in specs_norm:
+        for col_idx, (spec, x_ini, x_fin) in enumerate(specs_norm):
             txt = spec[0]
             f_sz = spec[2]
             hid = spec[3]
@@ -188,6 +189,8 @@ def _crear_tabla_formulario_fijo(
             # Párrafo dentro de la celda
             p = OxmlElement("w:p")
             pPr = OxmlElement("w:pPr")
+            if filas_salto_pagina and row_idx in filas_salto_pagina and col_idx == 0:
+                pPr.append(OxmlElement("w:pageBreakBefore"))
             jc = OxmlElement("w:jc")
             jc.set(qn("w:val"), align_map.get(align, "left"))
             pPr.append(jc)
@@ -255,7 +258,15 @@ def _set_cell_width(cell, width_cm: float) -> None:
 
 
 # =============================================================================
-# 1 y 2. CERTIFICACIÓN DE FIRMA (A4: 21 - 4.4 - 1.8 = 14.80 cm exactos)
+# 1 y 2. CERTIFICACIÓN DE FIRMA (A4: 21 - 4.4 - 2.1 = 14.50 cm exactos)
+# Calibrado a trasluz contra Hoja Verde oficial del Colegio de Escribanos Ctes:
+# - t_cm = 3.45 cm (baja encabezado pág 1 y cuerpo pág 2 +0.20 cm sobre línea base)
+# - l_cm = 4.40 cm (pág 1 intacto; margen derecho de pág 2 intacto para lugar y fecha)
+# - r_cm = 2.10 cm (margen izquierdo de pág 2)
+# - R06 = 1.08 cm mantiene Cuerpo de Comparecientes (10.48 cm) y Objeto (24.84 / 25.88 cm) intactos
+# - R13 centra "no" (-0.20 cm) y "totalmente" (-0.45 cm) sobre sus rótulos preimpresos
+# - R15 corre obs_linea1 +0.25 cm derecha tras "82/2009)." (10.5 pt para que entre "contenido")
+# - R16 = 6.35 cm sube lugar_y_fecha_pie -0.25 cm hasta y = 23.95 cm (línea 46 exacta)
 # =============================================================================
 
 def construir_certificacion(solo_cuerpo: bool = False) -> Path:
@@ -264,10 +275,10 @@ def construir_certificacion(solo_cuerpo: bool = False) -> Path:
         doc,
         w_cm=21.0,
         h_cm=29.7,
-        t_cm=3.7,
+        t_cm=3.45,
         b_cm=0.75,
         l_cm=4.4,
-        r_cm=1.8,
+        r_cm=2.1,
         espejar_margenes=True,
     )
     if doc.paragraphs:
@@ -278,99 +289,100 @@ def construir_certificacion(solo_cuerpo: bool = False) -> Path:
     col_cab = COLOR_OCULTO_CERT if solo_cuerpo else COLOR_NEGRO
 
     filas = [
-        # Fila 1: Acta y Folio (y = 3.70 -> 4.64 cm)
+        # Fila 1: Acta y Folio (y = 3.25 -> 4.19 cm)
         (0.94, WD_ROW_HEIGHT_RULE.EXACTLY, [
             ("//RRESPONDE: al Acta Nº", 5.00, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
             ("{{ acta_numero }}", 3.85, 11.0, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.CENTER),
             ("Folio Nº", 1.50, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
-            ("{{ folio_letras }}", 4.45, 10.5, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("{{ folio_letras }}", 4.15, 10.5, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
         ]),
-        # Fila 2: Libro y Ciudad línea 1 (y = 4.64 -> 5.70 cm)
+        # Fila 2: Libro y Ciudad línea 1 (y = 4.19 -> 5.25 cm)
         (1.06, WD_ROW_HEIGHT_RULE.EXACTLY, [
             ("del Libro", 2.10, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
             ("{{ libro }}", 2.40, 11.0, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.CENTER),
             ("Autorizada en", 2.45, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
-            ("{{ ciudad_linea1 }}", 7.85, 11.0, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("{{ ciudad_linea1 }}", 7.55, 11.0, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
         ]),
-        # Fila 3: Ciudad línea 2 y Fecha (y = 5.70 -> 6.64 cm)
+        # Fila 3: Ciudad línea 2 y Fecha (y = 5.25 -> 6.19 cm)
         (0.94, WD_ROW_HEIGHT_RULE.EXACTLY, [
             ("{{ ciudad_linea2 }}", 6.95, 11.0, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
             (", el", 0.75, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
-            ("{{ fecha_larga }}", 7.10, 11.0, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("{{ fecha_larga }}", 6.80, 11.0, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
         ]),
-        # Fila 4: Escribana en negrita (y = 6.64 -> 7.70 cm)
+        # Fila 4: Escribana en negrita (y = 6.19 -> 7.25 cm)
         (1.06, WD_ROW_HEIGHT_RULE.EXACTLY, [
             ("por ante mí", 2.55, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
             ("{{ escribana_nombre }}", 7.85, 11.0, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT, True),
-            ("Escribano/a autorizante", 4.40, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("Escribano/a autorizante", 4.10, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
         ]),
-        # Fila 5: Carácter y Sede línea 1 (y = 7.70 -> 8.71 cm)
+        # Fila 5: Carácter y Sede línea 1 (y = 7.25 -> 8.26 cm; "Calle San" +0.30 cm derecha -> x = 16.30 cm)
         (1.01, WD_ROW_HEIGHT_RULE.EXACTLY, [
             ("{{ escribana_caracter }}", 7.95, 11.0, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
-            ("con sede notarial en", 3.65, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
-            ("{{ sede_linea1 }}", 3.20, 11.0, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("con sede notarial en", 3.95, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("{{ sede_linea1 }}", 2.60, 11.0, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
         ]),
-        # Fila 6: Sede línea 2 (y = 8.71 -> 9.65 cm)
+        # Fila 6: Sede línea 2 (y = 8.26 -> 9.20 cm)
         (0.94, WD_ROW_HEIGHT_RULE.EXACTLY, [
             ("{{ sede_linea2 }}", 6.50, 11.0, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
-            ("de la Provincia de Corrientes, en la que requirieron", 8.30, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("de la Provincia de Corrientes, en la que requirieron", 8.00, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
         ]),
-        # Fila 7: Rótulo comparecientes (y = 9.65 -> 10.48 cm)
-        (0.83, WD_ROW_HEIGHT_RULE.EXACTLY, [
-            ("La certificación la/s siguiente/s persona/s de mi conocimiento personal, doy fe.-", 14.80, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
+        # Fila 7: Rótulo comparecientes (y = 9.40 -> 10.48 cm para que cuerpo y objeto queden intactos)
+        (1.08, WD_ROW_HEIGHT_RULE.EXACTLY, [
+            ("La certificación la/s siguiente/s persona/s de mi conocimiento personal, doy fe.-", 14.50, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
         ]),
-        # Fila 8: CUERPO DE COMPARECIENTES (y = 10.48 -> 24.99 cm)
-        (14.51, WD_ROW_HEIGHT_RULE.AT_LEAST, [
-            ("{{r texto_comparecientes }}", 14.80, 10.5, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.JUSTIFY),
+        # Fila 8: CUERPO DE COMPARECIENTES (y = 10.48 -> 24.84 cm; sube objeto_linea1 0.15 cm)
+        (14.36, WD_ROW_HEIGHT_RULE.AT_LEAST, [
+            ("{{r texto_comparecientes }}", 14.50, 10.5, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.JUSTIFY),
         ]),
-        # Fila 9: Objeto línea 1 (y = 24.99 -> 25.88 cm, en página 1)
-        (0.89, WD_ROW_HEIGHT_RULE.AT_LEAST, [
+        # Fila 9: Objeto línea 1 (y = 24.84 -> 25.88 cm; 0.15 cm más arriba sin mover objeto_linea2)
+        (1.04, WD_ROW_HEIGHT_RULE.AT_LEAST, [
             ("Habiendo puesto en mi presencia la/s firma/s en", 7.95, 10.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
-            ("{{ objeto_linea1 }}", 6.85, 11.0, False, COLOR_NEGRO, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("{{ objeto_linea1 }}", 6.55, 11.0, False, COLOR_NEGRO, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
         ]),
-        # Fila 10: Objeto línea 2 (empieza en pág 1 y = 25.88 cm, aprovecha los 3-4 renglones al pie de pág 1)
+        # Fila 10: Objeto línea 2 (empieza en pág 1 y = 25.88 cm, igual que antes)
         (0.39, WD_ROW_HEIGHT_RULE.AT_LEAST, [
-            ("{{ objeto_linea2 }}", 14.80, 11.0, False, COLOR_NEGRO, 25.1, True, WD_ALIGN_PARAGRAPH.JUSTIFY),
+            ("{{ objeto_linea2 }}", 14.50, 11.0, False, COLOR_NEGRO, 25.1, True, WD_ALIGN_PARAGRAPH.JUSTIFY),
         ]),
-        # Fila 11: Espaciador superior de página 2 (no entra al pie de pág 1 -> cae en pág 2 y = 3.70 -> 7.72 cm)
-        (4.02, WD_ROW_HEIGHT_RULE.AT_LEAST, [
-            ("", 14.80, 11.0, False, COLOR_NEGRO, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
+        # --- SEGUNDA PÁGINA (y = 3.25 cm, margen izquierdo = 2.10 cm) ---
+        # Fila 11: Espaciador superior de página 2 (y = 3.25 -> 7.27 cm)
+        (4.02, WD_ROW_HEIGHT_RULE.EXACTLY, [
+            ("", 14.50, 11.0, False, COLOR_NEGRO, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
         ]),
-        # Fila 12: Cargas fiscales línea 1 (pág 2 y = 7.72 -> 8.66 cm)
+        # Fila 12: Cargas fiscales línea 1 (pág 2 y = 7.27 -> 8.21 cm)
         (0.94, WD_ROW_HEIGHT_RULE.AT_LEAST, [
             ("Cargas fiscales", 3.30, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
-            ("{{ cargas_linea1 }}", 11.50, 11.0, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("{{ cargas_linea1 }}", 11.20, 11.0, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
         ]),
-        # Fila 13: Cargas fiscales línea 2 (pág 2 y = 8.66 -> 14.95 cm)
+        # Fila 13: Cargas fiscales línea 2 (pág 2 y = 8.21 -> 14.50 cm)
         (6.29, WD_ROW_HEIGHT_RULE.AT_LEAST, [
-            ("{{ cargas_linea2 }}", 14.80, 11.0, hid_cab, col_cab, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("{{ cargas_linea2 }}", 14.50, 11.0, hid_cab, col_cab, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
         ]),
-        # Fila 14: Datos en blanco (pág 2 y = 14.95 -> 15.89 cm)
+        # Fila 14: Datos en blanco (pág 2 y = 14.70 -> 15.64 cm; "no" -0.20 cm y "totalmente" -0.45 cm)
         (0.94, WD_ROW_HEIGHT_RULE.EXACTLY, [
-            ("El documento", 2.55, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("El documento", 2.35, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
             ("{{ contiene_blancos_si_no }}", 2.20, 11.0, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.CENTER),
-            ("Contiene", 1.95, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("Contiene", 1.70, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
             ("{{ contiene_blancos_alcance }}", 5.15, 11.0, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.CENTER),
-            ("datos en blanco", 2.95, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("datos en blanco", 3.10, 9.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
         ]),
-        # Fila 15: Observaciones rótulo (pág 2 y = 15.89 -> 16.96 cm)
+        # Fila 15: Observaciones rótulo (pág 2 y = 15.64 -> 16.71 cm)
         (1.07, WD_ROW_HEIGHT_RULE.EXACTLY, [
-            ("Observaciones: (para el caso hacer constar lo exigido por el Art. 46 Inc. 9 puntos a)", 14.80, 10.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("Observaciones: (para el caso hacer constar lo exigido por el Art. 46 Inc. 9 puntos a)", 14.50, 10.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
         ]),
-        # Fila 16: Observaciones línea 1 (pág 2 y = 16.96 -> 17.85 cm)
+        # Fila 16: Observaciones línea 1 (pág 2 y = 16.71 -> 17.60 cm; +0.25 cm aire tras "82/2009).")
         (0.89, WD_ROW_HEIGHT_RULE.AT_LEAST, [
-            ("c) y f) de la Resolución Nº 82/2009)", 6.00, 10.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
-            ("{{ obs_linea1 }}", 8.80, 11.0, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("c) y f) de la Resolución Nº 82/2009).", 6.25, 10.0, True, COLOR_OCULTO_CERT, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("{{ obs_linea1 }}", 8.25, 10.5, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.LEFT),
         ]),
-        # Fila 17: Observaciones línea 2 (y = 17.85 -> 24.20 cm para que la fecha al pie caiga exacta en y = 24.24 cm)
+        # Fila 17: Observaciones línea 2 (y = 17.60 -> 23.95 cm; sube lugar_y_fecha_pie -0.25 cm a línea 46)
         (6.35, WD_ROW_HEIGHT_RULE.AT_LEAST, [
-            ("{{ obs_linea2 }}", 14.80, 11.0, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.JUSTIFY),
+            ("{{ obs_linea2 }}", 14.50, 10.5, hid_cab, col_cab, 25.1, True, WD_ALIGN_PARAGRAPH.JUSTIFY),
         ]),
     ]
 
-    _crear_tabla_formulario_fijo(doc, ancho_total_cm=14.80, filas=filas)
+    _crear_tabla_formulario_fijo(doc, ancho_total_cm=14.50, filas=filas, filas_salto_pagina={10})
 
-    # Fecha al pie (en página 2, y ≈ 24.24 cm, alineada a la derecha del margen interior de 1.80..16.60 cm)
+    # Fecha al pie (en página 2, y ≈ 24.21 cm, borde derecho en 21.00 - 4.40 = 16.60 cm, intacta)
     p_pie = doc.add_paragraph()
     p_pie.alignment = WD_ALIGN_PARAGRAPH.RIGHT
     p_pie.paragraph_format.space_before = Pt(0)
@@ -389,7 +401,15 @@ def construir_certificacion(solo_cuerpo: bool = False) -> Path:
 
 
 # =============================================================================
-# 3 y 4. LIBRO DE REQUERIMIENTOS (21.59 - 5.2 - 1.8 = 14.59 cm exactos)
+# 3 y 4. LIBRO DE REQUERIMIENTOS (21.59 - 4.90 - 2.25 = 14.44 cm exactos)
+# Calibrado a trasluz contra Libro de Requerimientos oficial del Colegio de Escribanos Ctes:
+# - l_cm = 4.90 cm (pág 1 intacta en todos sus inicios horizontales y alturas)
+# - r_cm = 2.25 cm (entra 0.25 cm el borde derecho en pág 1 para que r. 23 no roce el marco,
+#   y corre +0.25 cm a la derecha el margen izquierdo de pág 2 para alinear r. 32, 46 y 47)
+# - Interlineado exacto 28.9 pt (1.02 cm/renglón) corrige el error de arrastre vertical
+# - Pág 2: R10=+0.15 cm baja r. 28/29/31-32 a la línea base (compensado en R17 para no mover r. 43/45);
+#   r. 29 ubica "nacional," y "no" en celdas propias; r. 31 corre cargas +0.40 cm tras "relacionado/s";
+#   r. 45 arrima obs_libro_linea1 ~1.05 cm a la izquierda tras "de la Resolución Nº 82/2009)."
 # =============================================================================
 
 def construir_libro(incluir_cuerpo: bool = True) -> Path:
@@ -398,10 +418,10 @@ def construir_libro(incluir_cuerpo: bool = True) -> Path:
         doc,
         w_cm=21.59,
         h_cm=35.56,
-        t_cm=3.25,
+        t_cm=3.28,
         b_cm=2.8,
-        l_cm=5.2,
-        r_cm=1.8,
+        l_cm=4.9,
+        r_cm=2.25,
         espejar_margenes=True,
     )
     if doc.paragraphs:
@@ -412,123 +432,132 @@ def construir_libro(incluir_cuerpo: bool = True) -> Path:
     obj_l1 = "{{ objeto_linea1 }}" if incluir_cuerpo else ""
     obj_l2 = "{{ objeto_linea2 }}" if incluir_cuerpo else ""
 
+    ls_lib = 28.9  # 28.9 pt = 1.0195 cm por renglón (calibrado sin error de arrastre)
+    rh = 1.02      # altura de 1 renglón exacto en cm
+
     filas = [
-        # Fila 1: Acta, Libro, Ciudad
-        (1.01, WD_ROW_HEIGHT_RULE.EXACTLY, [
-            ("ACTA Nº", 2.45, 11.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
-            ("{{ acta_numero }}", 2.45, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.CENTER),
-            ("del Libro", 1.70, 11.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
-            ("{{ libro }}", 2.70, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.CENTER),
-            ("En la ciudad de", 2.95, 11.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
-            ("{{ ciudad_corta }}", 2.34, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
+        # Fila 1: Acta, Libro, Ciudad (y = 3.28 -> 4.30 cm; posiciones X de pág 1 intactas)
+        (rh, WD_ROW_HEIGHT_RULE.EXACTLY, [
+            ("ACTA Nº", 1.95, 11.0, True, COLOR_OCULTO_LIBRO, ls_lib, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("{{ acta_numero }}", 2.45, 11.0, False, COLOR_NEGRO, ls_lib, True, WD_ALIGN_PARAGRAPH.CENTER),
+            ("del Libro", 1.70, 11.0, True, COLOR_OCULTO_LIBRO, ls_lib, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("{{ libro }}", 2.70, 11.0, False, COLOR_NEGRO, ls_lib, True, WD_ALIGN_PARAGRAPH.CENTER),
+            ("En la ciudad de", 2.95, 11.0, True, COLOR_OCULTO_LIBRO, ls_lib, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("{{ ciudad_corta }}", 2.69, 11.0, False, COLOR_NEGRO, ls_lib, True, WD_ALIGN_PARAGRAPH.LEFT),
         ]),
-        # Fila 2: Departamento y Provincia
-        (1.01, WD_ROW_HEIGHT_RULE.EXACTLY, [
-            ("{{ departamento_texto }}", 5.65, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
-            ("Provincia de Corrientes, República Argentina, a los", 8.94, 11.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
+        # Fila 2: Departamento y Provincia (y = 4.30 -> 5.32 cm)
+        (rh, WD_ROW_HEIGHT_RULE.EXACTLY, [
+            ("{{ departamento_texto }}", 5.65, 11.0, False, COLOR_NEGRO, ls_lib, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("Provincia de Corrientes, República Argentina, a los", 8.79, 11.0, True, COLOR_OCULTO_LIBRO, ls_lib, True, WD_ALIGN_PARAGRAPH.LEFT),
         ]),
-        # Fila 3: Fecha en letras
-        (1.01, WD_ROW_HEIGHT_RULE.EXACTLY, [
-            ("{{ dia_letras }}", 5.35, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.CENTER),
-            ("días del mes de", 3.20, 11.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
-            ("{{ mes_letras }}", 3.70, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.CENTER),
-            ("de", 0.74, 11.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
-            ("{{ anio }}", 1.60, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.CENTER),
+        # Fila 3: Fecha en letras (y = 5.32 -> 6.34 cm)
+        (rh, WD_ROW_HEIGHT_RULE.EXACTLY, [
+            ("{{ dia_letras }}", 4.55, 11.0, False, COLOR_NEGRO, ls_lib, True, WD_ALIGN_PARAGRAPH.CENTER),
+            ("días del mes de", 3.50, 11.0, True, COLOR_OCULTO_LIBRO, ls_lib, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("{{ mes_letras }}", 3.70, 11.0, False, COLOR_NEGRO, ls_lib, True, WD_ALIGN_PARAGRAPH.CENTER),
+            ("de", 0.74, 11.0, True, COLOR_OCULTO_LIBRO, ls_lib, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("{{ anio }}", 1.60, 11.0, False, COLOR_NEGRO, ls_lib, True, WD_ALIGN_PARAGRAPH.CENTER),
+            ("", 0.35, 11.0, True, COLOR_OCULTO_LIBRO, ls_lib, True, WD_ALIGN_PARAGRAPH.LEFT),
         ]),
-        # Fila 4: Escribana l1 (SILVANA LORENA LOPEZ en negrita via RichText)
-        (1.01, WD_ROW_HEIGHT_RULE.EXACTLY, [
-            ("Ante mí notario/a autorizante", 5.85, 11.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
-            ("{{r escribana_libro_l1 }}", 8.74, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
+        # Fila 4: Escribana l1 (y = 6.34 -> 7.36 cm)
+        (rh, WD_ROW_HEIGHT_RULE.EXACTLY, [
+            ("Ante mí notario/a autorizante", 5.35, 11.0, True, COLOR_OCULTO_LIBRO, ls_lib, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("{{r escribana_libro_l1 }}", 9.09, 11.0, False, COLOR_NEGRO, ls_lib, True, WD_ALIGN_PARAGRAPH.LEFT),
         ]),
-        # Fila 5: Escribana l2 y sede
-        (1.01, WD_ROW_HEIGHT_RULE.EXACTLY, [
-            ("{{ escribana_libro_l2 }}", 10.30, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
-            ("Con sede notarial en calle", 4.29, 11.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
+        # Fila 5: Escribana l2 y sede (y = 7.36 -> 8.38 cm)
+        (rh, WD_ROW_HEIGHT_RULE.EXACTLY, [
+            ("{{ escribana_libro_l2 }}", 10.30, 11.0, False, COLOR_NEGRO, ls_lib, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("Con sede notarial en calle", 4.14, 11.0, True, COLOR_OCULTO_LIBRO, ls_lib, True, WD_ALIGN_PARAGRAPH.LEFT),
         ]),
-        # Fila 6: Sede
-        (1.01, WD_ROW_HEIGHT_RULE.EXACTLY, [
-            ("{{ sede_libro }}", 14.59, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
+        # Fila 6: Sede (y = 8.38 -> 9.40 cm)
+        (rh, WD_ROW_HEIGHT_RULE.EXACTLY, [
+            ("{{ sede_libro }}", 14.44, 11.0, False, COLOR_NEGRO, ls_lib, True, WD_ALIGN_PARAGRAPH.LEFT),
         ]),
-        # Fila 7: Rótulo comparecientes
-        (1.01, WD_ROW_HEIGHT_RULE.EXACTLY, [
-            ("Comparece/n: la/s persona/s, que se identifica/n en la forma que expresa/n a continuación", 14.59, 10.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
+        # Fila 7: Rótulo comparecientes (y = 9.40 -> 10.42 cm)
+        (rh, WD_ROW_HEIGHT_RULE.EXACTLY, [
+            ("Comparece/n: la/s persona/s, que se identifica/n en la forma que expresa/n a continuación", 14.44, 10.0, True, COLOR_OCULTO_LIBRO, ls_lib, True, WD_ALIGN_PARAGRAPH.LEFT),
         ]),
-        # Fila 8: Cuerpo comparecientes
-        (14.08, WD_ROW_HEIGHT_RULE.AT_LEAST, [
-            (cuerpo_comp, 14.59, 10.5, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.JUSTIFY),
+        # Fila 8: Cuerpo comparecientes (14 renglones exactos: y = 10.42 -> 24.70 cm)
+        (14 * rh, WD_ROW_HEIGHT_RULE.AT_LEAST, [
+            (cuerpo_comp, 14.44, 10.5, False, COLOR_NEGRO, ls_lib, True, WD_ALIGN_PARAGRAPH.JUSTIFY),
         ]),
-        # Fila 9: Solicitan certifique sus firmas l1
-        (1.01, WD_ROW_HEIGHT_RULE.AT_LEAST, [
-            ("Solicitan certifique sus firmas que coloca/n en", 7.85, 10.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
-            (obj_l1, 6.74, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
+        # Fila 9: Solicitan certifique sus firmas l1 (y = 24.70 -> 25.72 cm)
+        (rh, WD_ROW_HEIGHT_RULE.AT_LEAST, [
+            ("Solicitan certifique sus firmas que coloca/n en", 7.85, 10.0, True, COLOR_OCULTO_LIBRO, ls_lib, True, WD_ALIGN_PARAGRAPH.LEFT),
+            (obj_l1, 6.59, 11.0, False, COLOR_NEGRO, ls_lib, True, WD_ALIGN_PARAGRAPH.LEFT),
         ]),
-        # Fila 10: Objeto l2 (en página 1, y = 25.41 -> 30.45 cm: aprovecha todos los renglones al final de hoja 1)
-        (5.04, WD_ROW_HEIGHT_RULE.AT_LEAST, [
-            (obj_l2, 14.59, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.JUSTIFY),
+        # Fila 10: Objeto l2 (y = 25.72 -> 30.82 cm; 5 renglones al pie de hoja 1, borde derecho -0.25 cm)
+        (5 * rh, WD_ROW_HEIGHT_RULE.AT_LEAST, [
+            (obj_l2, 14.44, 11.0, False, COLOR_NEGRO, ls_lib, True, WD_ALIGN_PARAGRAPH.JUSTIFY),
         ]),
-        # Fila 11: Cierre inferior de pág 1 Legal (y = 30.46 -> 32.46 cm, deja 0.30 cm para que R12 salte a pág 2)
-        (2.00, WD_ROW_HEIGHT_RULE.EXACTLY, [
-            ("", 14.59, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
+        # --- SEGUNDA PÁGINA (salto explícito, y = 3.28 cm, margen izquierdo = 2.25 cm) ---
+        # Fila 11: Margen superior de pág 2 hasta Ejemplares (2*rh + 0.15 cm = 2.19 cm; baja r. 28/29/31 a base)
+        (2 * rh + 0.15, WD_ROW_HEIGHT_RULE.EXACTLY, [
+            ("", 14.44, 11.0, False, COLOR_NEGRO, ls_lib, True, WD_ALIGN_PARAGRAPH.LEFT),
         ]),
-        # --- SEGUNDA PÁGINA (y = 3.25 cm) ---
-        # Fila 12: Margen superior de pág 2 hasta Ejemplares (y = 3.25 -> 5.28 cm)
-        (2.03, WD_ROW_HEIGHT_RULE.EXACTLY, [
-            ("", 14.59, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
+        # Fila 12: Ejemplares y datos en blanco (r. 28; "no" +0.20 cm derecha sobre "(no)")
+        (rh, WD_ROW_HEIGHT_RULE.EXACTLY, [
+            ("", 4.25, 9.0, True, COLOR_OCULTO_LIBRO, ls_lib, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("{{ ejemplares }}", 1.00, 11.0, False, COLOR_NEGRO, ls_lib, True, WD_ALIGN_PARAGRAPH.CENTER),
+            ("ejemplares", 1.95, 8.0, True, COLOR_OCULTO_LIBRO, ls_lib, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("{{ contiene_blancos_si_no }}", 1.00, 11.0, False, COLOR_NEGRO, ls_lib, True, WD_ALIGN_PARAGRAPH.CENTER),
+            ("Contiene", 1.30, 8.0, True, COLOR_OCULTO_LIBRO, ls_lib, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("{{ contiene_blancos_alcance }}", 2.65, 11.0, False, COLOR_NEGRO, ls_lib, True, WD_ALIGN_PARAGRAPH.CENTER),
+            ("Datos en blanco.", 2.29, 8.0, True, COLOR_OCULTO_LIBRO, ls_lib, True, WD_ALIGN_PARAGRAPH.LEFT),
         ]),
-        # Fila 13: Ejemplares y datos en blanco (pág 2 y = 5.28 -> 7.29 cm)
-        (2.01, WD_ROW_HEIGHT_RULE.EXACTLY, [
-            ("", 4.50, 9.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
-            ("{{ ejemplares }}", 1.00, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.CENTER),
-            ("ejemplares", 1.75, 8.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
-            ("{{ contiene_blancos_si_no }}", 1.00, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.CENTER),
-            ("Contiene", 1.50, 8.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
-            ("{{ contiene_blancos_alcance }}", 2.65, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.CENTER),
-            ("Datos en blanco.", 2.19, 8.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
+        # Fila 13: Idioma (r. 29; "nacional," +0.30 cm y "no" +0.55 cm centrados sobre sus rótulos)
+        (rh, WD_ROW_HEIGHT_RULE.EXACTLY, [
+            ("Estando redactado en idioma", 5.05, 9.0, True, COLOR_OCULTO_LIBRO, ls_lib, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("nacional,", 3.55, 11.0, False, COLOR_NEGRO, ls_lib, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("no", 1.15, 11.0, False, COLOR_NEGRO, ls_lib, True, WD_ALIGN_PARAGRAPH.CENTER),
+            ("Se exige la traducción previa.", 4.69, 8.0, True, COLOR_OCULTO_LIBRO, ls_lib, True, WD_ALIGN_PARAGRAPH.LEFT),
         ]),
-        # Fila 14: Idioma (pág 2 y = 7.29 -> 8.30 cm)
-        (1.01, WD_ROW_HEIGHT_RULE.EXACTLY, [
-            ("Estando redactado en idioma", 5.00, 9.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
-            ("nacional,                       no", 5.40, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
-            ("Se exige la traducción previa.", 4.19, 8.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
+        # Fila 14: Espacio (r. 30)
+        (rh, WD_ROW_HEIGHT_RULE.EXACTLY, [
+            ("", 14.44, 11.0, False, COLOR_NEGRO, ls_lib, True, WD_ALIGN_PARAGRAPH.LEFT),
         ]),
-        # Fila 15: Espacio (pág 2 y = 8.30 -> 9.31 cm)
-        (1.01, WD_ROW_HEIGHT_RULE.EXACTLY, [
-            ("", 14.59, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
+        # Fila 15: Importes fiscales l1 (r. 31; +0.40 cm derecha tras "relacionado/s", 10.5 pt para que no pise ni desborde)
+        (rh, WD_ROW_HEIGHT_RULE.AT_LEAST, [
+            ("Los importes fiscales que gravan al/los documento/s relacionado/s", 10.60, 9.0, True, COLOR_OCULTO_LIBRO, ls_lib, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("{{ cargas_libro_l1 }}", 3.84, 10.5, False, COLOR_NEGRO, ls_lib, True, WD_ALIGN_PARAGRAPH.LEFT),
         ]),
-        # Fila 16: Importes fiscales l1 (pág 2 y = 9.31 -> 10.32 cm)
-        (1.01, WD_ROW_HEIGHT_RULE.AT_LEAST, [
-            ("Los importes fiscales que gravan al/los documento/s relacionado/s", 10.15, 9.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
-            ("{{ cargas_libro_l1 }}", 4.44, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
+        # Fila 16: Importes fiscales l2 (r. 32; 2 renglones, alineado al margen izquierdo preimpreso x = 2.55 cm)
+        (2 * rh, WD_ROW_HEIGHT_RULE.AT_LEAST, [
+            ("", 0.30, 9.0, True, COLOR_OCULTO_LIBRO, ls_lib, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("{{ cargas_libro_l2 }}", 14.14, 10.5, False, COLOR_NEGRO, ls_lib, True, WD_ALIGN_PARAGRAPH.LEFT),
         ]),
-        # Fila 17: Importes fiscales l2 (pág 2 y = 10.32 -> 12.44 cm)
-        (2.12, WD_ROW_HEIGHT_RULE.AT_LEAST, [
-            ("{{ cargas_libro_l2 }}", 14.59, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
+        # Fila 17: Previa lectura (r. 33)
+        (rh, WD_ROW_HEIGHT_RULE.EXACTLY, [
+            ("", 0.30, 9.0, True, COLOR_OCULTO_LIBRO, ls_lib, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("Previa lectura y ratificación firma/n por ante mí que doy fe", 14.14, 9.0, True, COLOR_OCULTO_LIBRO, ls_lib, True, WD_ALIGN_PARAGRAPH.LEFT),
         ]),
-        # Fila 18: Previa lectura (pág 2 y = 12.44 -> 13.45 cm)
-        (1.01, WD_ROW_HEIGHT_RULE.EXACTLY, [
-            ("Previa lectura y ratificación firma/n por ante mí que doy fe", 14.59, 9.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
+        # Fila 18: Espacio para firmas (8*rh - 0.15 cm = 8.01 cm; mantiene r. 43 y r. 45-47 en su Y exacto)
+        (8 * rh - 0.15, WD_ROW_HEIGHT_RULE.EXACTLY, [
+            ("", 14.44, 11.0, False, COLOR_NEGRO, ls_lib, True, WD_ALIGN_PARAGRAPH.LEFT),
         ]),
-        # Fila 19: Espacio para firmas (pág 2 y = 13.45 -> 19.51 cm)
-        (6.06, WD_ROW_HEIGHT_RULE.EXACTLY, [
-            ("", 14.59, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
+        # Fila 19: Folio actuación (r. 43; intacto en x = 10.05 cm, y = 20.62 cm)
+        (rh, WD_ROW_HEIGHT_RULE.EXACTLY, [
+            ("Firma/s certificada/s en folio/s de Actuación Nº", 7.80, 8.5, True, COLOR_OCULTO_LIBRO, ls_lib, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("{{ folio_actuacion }}", 6.64, 11.0, False, COLOR_NEGRO, ls_lib, True, WD_ALIGN_PARAGRAPH.LEFT),
         ]),
-        # Fila 20: Folio actuación (pág 2 y = 19.51 -> 22.53 cm)
-        (3.02, WD_ROW_HEIGHT_RULE.EXACTLY, [
-            ("Firma/s certificada/s en folio/s de Actuación Nº", 7.75, 8.5, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
-            ("{{ folio_actuacion }}", 6.84, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
+        # Fila 20: Observaciones rótulo línea 1 (r. 44)
+        (rh, WD_ROW_HEIGHT_RULE.EXACTLY, [
+            ("", 0.30, 9.0, True, COLOR_OCULTO_LIBRO, ls_lib, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("Observaciones: (para el caso hacer constar lo exigido por el Art. 28 Inc. 11, puntos c) y e)", 14.14, 10.0, True, COLOR_OCULTO_LIBRO, ls_lib, True, WD_ALIGN_PARAGRAPH.LEFT),
         ]),
-        # Fila 21: Observaciones rótulo (pág 2 y = 22.53 -> 23.54 cm)
-        (0.95, WD_ROW_HEIGHT_RULE.EXACTLY, [
-            ("Observaciones:", 3.10, 10.0, True, COLOR_OCULTO_LIBRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
-            ("", 11.49, 11.0, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.LEFT),
+        # Fila 21: Observaciones línea 1 tras "de la Resolución Nº 82/2009)." (r. 45; arrimado ~1.05 cm izquierda)
+        (rh, WD_ROW_HEIGHT_RULE.AT_LEAST, [
+            ("de la Resolución Nº 82/2009).", 5.10, 10.0, True, COLOR_OCULTO_LIBRO, ls_lib, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("{{ obs_libro_linea1 }}", 9.34, 10.5, False, COLOR_NEGRO, ls_lib, True, WD_ALIGN_PARAGRAPH.LEFT),
         ]),
-        # Fila 20: Observaciones texto
-        (6.00, WD_ROW_HEIGHT_RULE.AT_LEAST, [
-            ("{{ observaciones_libro }}", 14.59, 10.5, False, COLOR_NEGRO, 28.6, True, WD_ALIGN_PARAGRAPH.JUSTIFY),
+        # Fila 22: Observaciones línea 2 (r. 46-47; alineado al margen izquierdo preimpreso x = 2.55 cm)
+        (5 * rh, WD_ROW_HEIGHT_RULE.AT_LEAST, [
+            ("", 0.30, 9.0, True, COLOR_OCULTO_LIBRO, ls_lib, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("{{ obs_libro_linea2 }}", 14.14, 10.5, False, COLOR_NEGRO, ls_lib, True, WD_ALIGN_PARAGRAPH.JUSTIFY),
         ]),
     ]
 
-    _crear_tabla_formulario_fijo(doc, ancho_total_cm=14.59, filas=filas)
+    _crear_tabla_formulario_fijo(doc, ancho_total_cm=14.44, filas=filas, filas_salto_pagina={10})
 
     nombre = "libro_completo.docx" if incluir_cuerpo else "libro_cabecera_pie.docx"
     out = TEMPLATES_DIR / nombre
@@ -657,7 +686,16 @@ def construir_constancia_tramite() -> Path:
 
 def _doc_contrato_base(font_name: str = "Times New Roman", font_size: float = 11.5, ls: float = 1.35) -> Document:
     doc = Document()
-    _configurar_pagina(doc, w_cm=21.0, h_cm=29.7, t_cm=2.5, b_cm=2.5, l_cm=3.0, r_cm=1.8)
+    _configurar_pagina(
+        doc,
+        w_cm=21.0,
+        h_cm=29.7,
+        t_cm=2.5,
+        b_cm=2.5,
+        l_cm=3.0,
+        r_cm=1.8,
+        espejar_margenes=True,
+    )
     style = doc.styles["Normal"]
     style.font.name = font_name
     style.font.size = Pt(font_size)
@@ -712,7 +750,13 @@ def construir_comodato_estandar() -> Path:
         "**DÉCIMA — RESTITUCIÓN Y MULTA:** Al término de este contrato, {{ comodatario_art }} {{ comodatario_rol }} deberá restituir {{ comodante_al }} {{ comodante_rol }} EL INMUEBLE cedido por este acuerdo en el mismo estado de uso, conservación y funcionamiento en que le fuera entregado{% if pintado_a_nuevo %}, obligándose asimismo a entregarlo pintado a nuevo{% endif %}. En caso de incumplimiento en tiempo y forma de la obligación de restitución, {{ comodatario_art }} {{ comodatario_rol }} deberá abonar {{ comodante_al }} {{ comodante_rol }} una multa diaria de {{ multa_diaria_letras }} por cada día de demora en la entrega y hasta la efectiva y completa restitución del inmueble de conformidad de {{ comodante_art }} {{ comodante_rol }}.",
         "**DÉCIMA PRIMERA — MORA E INCUMPLIMIENTO:** La mora se pacta de forma automática y de pleno derecho por el mero transcurso del tiempo, sin necesidad de interpelación judicial ni extrajudicial de ninguna naturaleza. En caso de incumplimiento de {{ comodatario_art }} {{ comodatario_rol }} a las obligaciones asumidas en este contrato y/o que la ley impone a su cargo, {{ comodante_art }} {{ comodante_rol }} podrá reclamar a su elección el cumplimiento o la resolución extrajudicial o judicial de este convenio y el desalojo inmediato del inmueble, con más los daños y perjuicios que correspondan.",
         "**DÉCIMA SEGUNDA — INSPECCIÓN:** {{ comodante_art }} {{ comodante_rol }} podrá inspeccionar por sí o por terceros autorizados la propiedad objeto de este contrato a fin de comprobar el cumplimiento de las obligaciones a cargo de {{ comodatario_art }} {{ comodatario_rol }}.",
-        "{% if es_comercial %}**DÉCIMA TERCERA — EXPLOTACIÓN COMERCIAL:** Será a cargo exclusivo de {{ comodatario_art }} {{ comodatario_rol }} el pago de todas las tasas, impuestos y sumas que por cualquier concepto deban abonarse provenientes de la explotación comercial, desobligando expresamente {{ comodante_al }} {{ comodante_rol }} de cualquier reclamo derivado de la misma; a tales efectos {{ comodatario_art }} {{ comodatario_rol }} es {{ comodatario_unico }} responsable de los empleados o dependientes que emplee para el desarrollo de su actividad y se obliga a efectuar las correspondientes inscripciones ante ARCA (ex AFIP), D.G.R. Corrientes, Municipalidad y demás organismos pertinentes. {% endif %}**JURISDICCIÓN Y DOMICILIOS:** Para todos los efectos legales, judiciales o extrajudiciales emergentes de este contrato, las partes se someten a la jurisdicción del Juzgado Civil, Comercial, Laboral, Familia, Niñez, Adolescencia y de Paz de Santa Lucía, Corrientes, renunciando a cualquier otro fuero que pudiere corresponder, fijando sus domicilios especiales {{ comodante_art }} {{ comodante_rol }} en el indicado ut supra y {{ comodatario_art }} {{ comodatario_rol }} en el inmueble objeto de este contrato, en los cuales las notificaciones judiciales o extrajudiciales serán de plena validez.",
+        "{%p if es_comercial %}",
+        "**DÉCIMA TERCERA — EXPLOTACIÓN COMERCIAL:** Será a cargo exclusivo de {{ comodatario_art }} {{ comodatario_rol }} el pago de todas las tasas, impuestos y sumas que por cualquier concepto deban abonarse provenientes de la explotación comercial, desobligando expresamente {{ comodante_al }} {{ comodante_rol }} de cualquier reclamo derivado de la misma; a tales efectos {{ comodatario_art }} {{ comodatario_rol }} es {{ comodatario_unico }} responsable de los empleados o dependientes que emplee para el desarrollo de su actividad y se obliga a efectuar las correspondientes inscripciones ante ARCA (ex AFIP), D.G.R. Corrientes, Municipalidad y demás organismos pertinentes.",
+        "{%p endif %}",
+        "{%p for cl in clausulas_extra %}",
+        "{{r cl }}",
+        "{%p endfor %}",
+        "**JURISDICCIÓN Y DOMICILIOS:** Para todos los efectos legales, judiciales o extrajudiciales emergentes de este contrato, las partes se someten a la jurisdicción del Juzgado Civil, Comercial, Laboral, Familia, Niñez, Adolescencia y de Paz de Santa Lucía, Corrientes, renunciando a cualquier otro fuero que pudiere corresponder, fijando sus domicilios especiales {{ comodante_art }} {{ comodante_rol }} en el indicado ut supra y {{ comodatario_art }} {{ comodatario_rol }} en el inmueble objeto de este contrato, en los cuales las notificaciones judiciales o extrajudiciales serán de plena validez.",
         "**EN PRUEBA DE CONFORMIDAD** se firman {{ ejemplares_letras }} ejemplares de un mismo tenor y a un solo efecto en el lugar y fecha indicados en el encabezamiento.",
     ]
     for txt in parrafos:
@@ -747,6 +791,9 @@ def construir_comodato_la_unica() -> Path:
         "**DÉCIMA. RESTITUCIÓN Y MULTA:** Al término de este contrato, {{ comodatario_art }} {{ comodatario_rol }} deberá restituir EL INMUEBLE en el mismo estado de uso, conservación y funcionamiento en que le fuera entregado{% if pintado_a_nuevo %}, obligándose también a entregarlo pintado a nuevo{% endif %}. Solo podrá tenerse por eficaz la restitución por escrito emanado de {{ comodante_art }} {{ comodante_rol }}. En caso de incumplimiento, deberá abonar una multa diaria de {{ multa_diaria_letras }} por cada día de demora hasta la efectiva y completa restitución.",
         "**DÉCIMA PRIMERA. MORA:** La mora se pacta de forma automática y de pleno derecho por el mero transcurso del tiempo, sin necesidad de interpelación judicial ni extrajudicial.",
         "**DÉCIMA SEGUNDA. NORMA ACLARATORIA:** Cuando en este acuerdo se hace referencia a EL INMUEBLE, se comprende EL INMUEBLE propiamente dicho y todos los muebles, artefactos y accesorios entregados junto con él.",
+        "{%p for cl in clausulas_extra %}",
+        "{{r cl }}",
+        "{%p endfor %}",
         "**DÉCIMA TERCERA. DOMICILIOS:** LAS PARTES constituyen domicilios especiales en los indicados en el encabezamiento{% if comodatario_contacto %}, declarando {{ comodatario_art }} {{ comodatario_rol }} como domicilio electrónico y contacto: {{ comodatario_contacto }}{% endif %}.",
         "**DÉCIMA CUARTA. JURISDICCIÓN:** Para cualquier controversia derivada de este contrato, LAS PARTES se someten a la jurisdicción del Juzgado de Paz de la ciudad de Santa Lucía, Corrientes, con renuncia a cualquier otro fuero.",
         "**En prueba de plena conformidad**, se firman {{ ejemplares_letras }} ejemplares de un mismo tenor y a un solo efecto, en la ciudad de {{ ciudad }}, Departamento de {{ departamento }}, Provincia de {{ provincia }}, {{ fecha_en_letras }}.",
@@ -782,6 +829,9 @@ def construir_locacion(es_comercial: bool = False) -> Path:
         ),
         "**DÉCIMA SEGUNDA — ACTOS EXCLUSIVAMENTE ESCRITOS:** Ambas partes declaran y se obligan a que todos los actos jurídicos, prórrogas o modificaciones únicamente se perfeccionarán por escrito y firmados por las partes.",
         "{% if tiene_garante %}**DÉCIMA TERCERA — GARANTÍA:** En garantía del pago inmediato de todas las obligaciones de {{ locatario_art }} {{ locatario_rol }} y hasta la efectiva restitución del inmueble locado, {{r garante_texto }} se constituye en garante personal, codeudor solidario y principal pagador, con expresa renuncia a los beneficios de división y exclusión, incluyendo gastos, costas y honorarios judiciales.{% if recibo_sueldo_garante %} Se adjunta constancia de ingresos: {{ recibo_sueldo_garante }}.{% endif %}\n{% endif %}{% if en_venta_clausula %}**PROPIEDAD EN VENTA:** {{ locatario_art }} {{ locatario_rol }} toma conocimiento de que la propiedad se encuentra en venta; en caso de visitas se coordinará con 48 horas de anticipación y, de formalizarse la venta, se otorgará un plazo de dos (2) meses para desalojar el inmueble.\n{% endif %}**CONVENIO DE DESOCUPACIÓN:** Por cumplimiento del término, rescisión o incumplimiento, la restitución del inmueble será inmediata y automática, libre de ocupantes y bienes dentro de las cuarenta y ocho (48) horas, haciendo entrega de las llaves en el estado original.",
+        "{%p for cl in clausulas_extra %}",
+        "{{r cl }}",
+        "{%p endfor %}",
         "**DOMICILIOS CONSTITUIDOS Y JURISDICCIÓN:** Para todos los efectos legales que emerjan del presente contrato, las partes se someten a la jurisdicción del Juzgado Civil, Comercial, Laboral, Familia, Niñez, Adolescencia y de Paz de Santa Lucía, Corrientes, renunciando a cualquier otro fuero que pudiere corresponder, fijando sus domicilios especiales {{ locador_art }} {{ locador_rol }} en el indicado ut supra y {{ locatario_art }} {{ locatario_rol }} en el inmueble objeto de este contrato.",
         "**EN PRUEBA DE CONFORMIDAD** se firman {{ ejemplares_letras }} ejemplares de un mismo tenor y a un solo efecto en el lugar y fecha indicados en el encabezamiento.",
     ]
@@ -843,7 +893,10 @@ def construir_arrendamiento_rural() -> Path:
         "**OCTAVA — INCUMPLIMIENTO:** El incumplimiento por parte de {{ arrendatario_art }} {{ arrendatario_rol }} de cualquiera de las obligaciones asumidas por este contrato dará derecho a {{ arrendador_art }} {{ arrendador_rol }} a declarar la rescisión, solicitar el desalojo del predio y reclamar los daños y perjuicios derivados del incumplimiento.",
         "**NOVENA — RESOLUCIÓN ANTICIPADA:** {{ arrendatario_art }} {{ arrendatario_rol }} podrá resolver anticipadamente este contrato a partir de los seis (6) meses de vigencia, dando aviso en forma fehaciente a {{ arrendador_art }} {{ arrendador_rol }} con una antelación mínima de treinta (30) días corridos y abonando las sumas que correspondan.",
         "**DÉCIMA — INSPECCIÓN:** {{ arrendador_art }} {{ arrendador_rol }} se reserva el derecho de transitar dentro del predio arrendado y supervisar por sí o por terceros autorizados el cabal cumplimiento del contrato y el estado de conservación del campo.",
-        "**DÉCIMA PRIMERA — IMPUESTOS, SERVICIOS Y DESVINCULACIÓN LABORAL:** Es a cargo de {{ arrendador_art }} {{ arrendador_rol }} el pago del impuesto inmobiliario rural del campo. {{ arrendatario_art }} {{ arrendatario_rol }} toma a su cargo {% if incluye_bajada_luz %}el pago de la energía eléctrica, debiendo gestionar la bajada del medidor a su nombre, y {% endif %}el pago de todas las tasas, impuestos y sumas que por cualquier concepto deban abonarse provenientes de la explotación agropecuaria, desobligando expresamente a {{ arrendador_art }} {{ arrendador_rol }} de cualquier reclamo derivado de la actividad o de los empleados o dependientes que emplee (incluyendo obligaciones laborales, previsionales, de riesgos del trabajo, OSPRERA, RENATRE y ARCA); a tales efectos {{ arrendatario_art }} {{ arrendatario_rol }} es {{ arrendatario_unico }} responsable.{% if clausula_extra %} {{ clausula_extra }}{% endif %}",
+        "**DÉCIMA PRIMERA — IMPUESTOS, SERVICIOS Y DESVINCULACIÓN LABORAL:** Es a cargo de {{ arrendador_art }} {{ arrendador_rol }} el pago del impuesto inmobiliario rural del campo. {{ arrendatario_art }} {{ arrendatario_rol }} toma a su cargo {% if incluye_bajada_luz %}el pago de la energía eléctrica, debiendo gestionar la bajada del medidor a su nombre, y {% endif %}el pago de todas las tasas, impuestos y sumas que por cualquier concepto deban abonarse provenientes de la explotación agropecuaria, desobligando expresamente a {{ arrendador_art }} {{ arrendador_rol }} de cualquier reclamo derivado de la actividad o de los empleados o dependientes que emplee (incluyendo obligaciones laborales, previsionales, de riesgos del trabajo, OSPRERA, RENATRE y ARCA); a tales efectos {{ arrendatario_art }} {{ arrendatario_rol }} es {{ arrendatario_unico }} responsable.",
+        "{%p for cl in clausulas_extra %}",
+        "{{r cl }}",
+        "{%p endfor %}",
         "**DÉCIMA SEGUNDA — JURISDICCIÓN Y DOMICILIOS:** Para todos los efectos legales que emerjan del presente contrato, las partes fijan sus domicilios especiales en los indicados en el encabezamiento y se someten a la jurisdicción del Juzgado Civil, Comercial, Laboral, Familia, Niñez, Adolescencia y de Paz de Santa Lucía, Corrientes, con renuncia expresa a cualquier otro fuero o jurisdicción que pudiere corresponder.",
         "**EN PRUEBA DE CONFORMIDAD** se firman {{ ejemplares_letras }} ejemplares de un mismo tenor y a un solo efecto en el lugar y fecha indicados en el encabezamiento.",
     ]

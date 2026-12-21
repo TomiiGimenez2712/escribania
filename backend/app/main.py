@@ -48,6 +48,13 @@ if FRONTEND_DIST_DIR.exists():
         if full_path.startswith("api/"):
             return {"detail": "Ruta no encontrada"}
         archivo = FRONTEND_DIST_DIR / full_path
-        if archivo.is_file():
+        if full_path and archivo.is_file():
             return FileResponse(str(archivo))
-        return FileResponse(str(FRONTEND_DIST_DIR / "index.html"))
+        return FileResponse(
+            str(FRONTEND_DIST_DIR / "index.html"),
+            headers={
+                "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+                "Pragma": "no-cache",
+                "Expires": "0",
+            },
+        )

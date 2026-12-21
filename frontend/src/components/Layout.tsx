@@ -41,7 +41,7 @@ const ITEMS_MENU: { id: Seccion; titulo: string; subtitulo: string; icono: React
   { id: 'fotocopias', titulo: 'Fotocopias', subtitulo: 'Certificación rápida', icono: Copy },
   { id: 'historial', titulo: 'Historial e Índice', subtitulo: 'Actas del Libro', icono: BookOpen },
   { id: 'personas', titulo: 'Clientes', subtitulo: 'Agenda de personas', icono: Users },
-  { id: 'inmuebles', titulo: 'Inmuebles', subtitulo: 'Propiedades frecuentes', icono: Building2 },
+  { id: 'inmuebles', titulo: 'Inmuebles', subtitulo: 'Agenda de inmuebles', icono: Building2 },
   { id: 'configuracion', titulo: 'Configuración', subtitulo: 'Libro, Drive e Impresión', icono: Settings },
 ]
 
@@ -171,7 +171,7 @@ export const Layout: React.FC<LayoutProps> = ({
             </div>
             <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
               {sync
-                ? `${sync.cantidad_actas} actas · ${sync.cantidad_personas} clientes`
+                ? `${sync.cantidad_actas} actas · ${sync.cantidad_personas} clientes · ${sync.cantidad_inmuebles} inmuebles`
                 : 'Conectando carpeta compartida...'}
             </p>
             <div className="mt-3 flex gap-2">

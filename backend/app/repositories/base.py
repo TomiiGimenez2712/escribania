@@ -51,6 +51,19 @@ class RepositorioNotarial(ABC):
     def obtener_inmueble(self, inmueble_id: str) -> Optional[Inmueble]: ...
 
     @abstractmethod
+    def buscar_inmueble_existente(
+        self,
+        *,
+        direccion: Optional[str] = None,
+        localidad: Optional[str] = None,
+        adrema: Optional[str] = None,
+        mensura_parcela: Optional[str] = None,
+        es_rural: bool = False,
+        propietario_id: Optional[str] = None,
+        hectareas: Optional[float] = None,
+    ) -> Optional[Inmueble]: ...
+
+    @abstractmethod
     def guardar_inmueble(self, inmueble: Inmueble) -> Inmueble: ...
 
     @abstractmethod

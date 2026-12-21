@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import unicodedata
 import uuid
 from datetime import datetime
 from pathlib import Path
@@ -45,6 +46,25 @@ def _leer_json_seguro(ruta: Path) -> Optional[dict]:
         return json.loads(ruta.read_text(encoding="utf-8"))
     except Exception:
         return None
+
+
+def _normalizar_texto_clave(texto: Optional[str]) -> str:
+    if not texto:
+        return ""
+    s = unicodedata.normalize("NFKD", texto.strip().lower())
+    s = "".join(ch for ch in s if not unicodedata.combining(ch))
+    return re.sub(r"[^a-z0-9]+", " ", s).strip()
+
+
+def _normalizar_direccion_clave(direccion: Optional[str]) -> str:
+    s = _normalizar_texto_clave(direccion)
+    return re.sub(r"^(?:calle|av|avda|avenida)\s+", "", s).strip()
+
+
+def _normalizar_adrema_clave(adrema: Optional[str]) -> str:
+    if not adrema:
+        return ""
+    return re.sub(r"[^a-z0-9]", "", adrema.strip().upper())
 
 
 class DriveJsonRepository(RepositorioNotarial):
@@ -193,10 +213,11 @@ class DriveJsonRepository(RepositorioNotarial):
             items = [
                 i
                 for i in items
-                if q in f"{i.alias} {i.direccion} {i.adrema or ''} {i.tipo_inmueble}".lower()
+                if q
+                in f"{i.alias} {i.direccion} {i.localidad} {i.adrema or ''} {i.tipo_inmueble} {i.mensura_parcela or ''} {i.descripcion_ambientes or ''}".lower()
             ]
 
-        items.sort(key=lambda i: i.alias.lower())
+        items.sort(key=lambda i: (not i.es_frecuente, i.alias.lower()))
         return items
 
     def obtener_inmueble(self, inmueble_id: str) -> Optional[Inmueble]:
@@ -205,6 +226,58 @@ class DriveJsonRepository(RepositorioNotarial):
             return None
         raw = _leer_json_seguro(f)
         return Inmueble.model_validate(raw) if raw else None
+
+    def buscar_inmueble_existente(
+        self,
+        *,
+        direccion: Optional[str] = None,
+        localidad: Optional[str] = None,
+        adrema: Optional[str] = None,
+        mensura_parcela: Optional[str] = None,
+        es_rural: bool = False,
+        propietario_id: Optional[str] = None,
+        hectareas: Optional[float] = None,
+    ) -> Optional[Inmueble]:
+        todos = self.listar_inmuebles()
+
+        if es_rural:
+            adr_obj = _normalizar_adrema_clave(adrema)
+            if adr_obj:
+                for i in todos:
+                    if _normalizar_adrema_clave(i.adrema) == adr_obj:
+                        return i
+
+            mens_obj = _normalizar_texto_clave(mensura_parcela)
+            if mens_obj:
+                for i in todos:
+                    if _normalizar_texto_clave(i.mensura_parcela) == mens_obj:
+                        return i
+
+            dir_obj = _normalizar_direccion_clave(direccion)
+            if dir_obj:
+                for i in todos:
+                    if (
+                        i.tipo_inmueble == "campo rural"
+                        and _normalizar_direccion_clave(i.direccion) == dir_obj
+                        and i.propietario_id == propietario_id
+                        and i.hectareas == hectareas
+                    ):
+                        return i
+            return None
+
+        dir_obj = _normalizar_direccion_clave(direccion)
+        if not dir_obj:
+            return None
+        loc_obj = _normalizar_texto_clave(localidad or "Santa Lucía")
+        for i in todos:
+            if i.tipo_inmueble == "campo rural":
+                continue
+            if (
+                _normalizar_direccion_clave(i.direccion) == dir_obj
+                and _normalizar_texto_clave(i.localidad or "Santa Lucía") == loc_obj
+            ):
+                return i
+        return None
 
     def guardar_inmueble(self, inmueble: Inmueble) -> Inmueble:
         f = self.inmuebles_dir / f"{inmueble.id}.json"

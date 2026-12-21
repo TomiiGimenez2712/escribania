@@ -164,7 +164,8 @@ export const Personas: React.FC<PersonasProps> = ({ personas, onRefrescar }) => 
                       {p.apellido}, {p.nombre}
                     </div>
                     <div className="text-sm text-slate-600 dark:text-slate-400">
-                      DNI {p.dni} {p.cuil ? `· CUIL ${p.cuil}` : ''} · {p.domicilio} ({p.localidad})
+                      DNI {p.dni} {p.cuil ? `· CUIL ${p.cuil}` : ''} · {p.domicilio}
+                      {p.localidad ? ` (${p.localidad})` : ''}
                     </div>
                   </div>
                 </div>
