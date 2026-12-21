@@ -20,8 +20,9 @@ backend/app/routers/          -> Endpoints FastAPI (actas, personas, inmuebles, 
 ```
 
 ### Por qué es escalable
-- **Separación de persistencia (`RepositorioNotarial`)**: ningún router ni servicio sabe si los datos vienen de archivos JSON en Google Drive, SQLite o PostgreSQL. Si el día de mañana la escribanía quiere trabajar desde la web con un servidor propio o Supabase, solo se agrega una nueva clase que implemente `RepositorioNotarial`.
-- **Servidor unificado**: FastAPI sirve tanto la API (`/api/*`) como el frontend compilado (`frontend/dist`), por lo que en las PCs de uso diario solo se ejecuta un proceso liviano (`INICIAR_SISTEMA.bat`).
+- **Separación de persistencia (`RepositorioNotarial`)**: ningún router ni servicio sabe si los datos vienen de archivos JSON en Google Drive, SQLite o PostgreSQL. Si el día de mañana la escribanía quiere trabajar desde la web con un servidor propio o Supabase, solo se agrega una nueva clase que implemente `RepositorioNotarial`. Incluye búsqueda normalizada y deduplicación de personas (`buscar_persona_por_dni`) e inmuebles urbanos y rurales (`buscar_inmueble_existente`).
+- **Servidor unificado y app de escritorio (`backend/escritorio.py`)**: FastAPI sirve tanto la API (`/api/*`) como el frontend compilado (`frontend/dist`) con cabeceras `Cache-Control: no-store` para `index.html` y cache-busting (`?v=<mtime>`) en `pywebview`, evitando que WebView2 muestre versiones viejas tras actualizar la UI.
+- **Regeneración selectiva y manejo de bloqueos de Word**: `PUT /api/actas/{acta_id}` acepta `tipos_a_regenerar` (`ActaUpdate`) para regenerar únicamente los `.docx` seleccionados (`solo_tipos` en `generar_documentos_acta`) sin sobrescribir archivos editados manualmente en Word, y captura `PermissionError` como HTTP `409` con aviso claro si el archivo está abierto. Además expone `POST /api/actas/archivos/ubicar` y `POST /api/actas/indice/ubicar` para abrir el archivo seleccionado en el Explorador de Windows (`explorer.exe /select`).
 - **Plantillas `.docx` desacopladas del código**: el texto legal y la geometría de impresión viven en `backend/templates/*.docx` y se regeneran de forma 100% reproducible con `backend/templates/build_templates.py`.
 
 ---
@@ -50,6 +51,7 @@ SQLite utiliza archivos auxiliares (`-wal`, `-shm`) y bloqueos a nivel de sistem
            ├── Contratos/Comodatos/
            ├── Contratos/Viviendas/
            ├── Contratos/Comerciales/
+           ├── Contratos/Arrendamientos/
            ├── Constancias_Tramite/
            ├── Autorizaciones/
            ├── Fotocopias/
