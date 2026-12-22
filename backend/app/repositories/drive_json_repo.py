@@ -24,6 +24,7 @@ from backend.app.config import get_drive_data_dir, set_drive_data_dir
 from backend.app.models.schemas import (
     Acta,
     ConfiguracionSistema,
+    ExpedienteEscritura,
     FotocopiaRegistro,
     Inmueble,
     Persona,
@@ -110,6 +111,12 @@ class DriveJsonRepository(RepositorioNotarial):
     @property
     def fotocopias_dir(self) -> Path:
         p = self.datos_dir / "fotocopias"
+        p.mkdir(parents=True, exist_ok=True)
+        return p
+
+    @property
+    def escrituras_dir(self) -> Path:
+        p = self.datos_dir / "escrituras"
         p.mkdir(parents=True, exist_ok=True)
         return p
 
@@ -403,6 +410,94 @@ class DriveJsonRepository(RepositorioNotarial):
         _escritura_atomica_json(ruta, reg.model_dump(mode="json"))
         return reg
 
+    # --- ESCRITURAS / PROTOCOLO (FASE 2) ---
+
+    def _ruta_escritura(self, escritura_id: str, anio: int) -> Path:
+        return self.escrituras_dir / str(anio) / f"{escritura_id}.json"
+
+    def listar_escrituras(
+        self,
+        anio: Optional[int] = None,
+        tipo: Optional[str] = None,
+        estado: Optional[str] = None,
+        buscar: Optional[str] = None,
+    ) -> List[ExpedienteEscritura]:
+        items: List[ExpedienteEscritura] = []
+        patron = f"{anio}/*.json" if anio else "*/*.json"
+        for f in self.escrituras_dir.glob(patron):
+            if self._es_conflicto_drive(f.name):
+                continue
+            raw = _leer_json_seguro(f)
+            if raw:
+                try:
+                    items.append(ExpedienteEscritura.model_validate(raw))
+                except Exception:
+                    continue
+
+        if tipo:
+            items = [e for e in items if e.tipo.value == tipo]
+        if estado:
+            items = [e for e in items if e.estado.value == estado]
+        if buscar:
+            q = buscar.strip().lower()
+            filtrados = []
+            for e in items:
+                exp_inv = e.datos_invico.numero_expediente if e.datos_invico else ""
+                adrema = e.datos_inmueble.adrema if e.datos_inmueble else ""
+                loc = e.datos_inmueble.localidad if e.datos_inmueble else ""
+                blob = (
+                    f"{e.numero_escritura or ''} {e.resumen_otorgante} {e.resumen_a_favor_de} "
+                    f"{e.resumen_objeto} {exp_inv} {adrema or ''} {loc or ''} {e.notas_internas or ''}"
+                ).lower()
+                if q in blob:
+                    filtrados.append(e)
+            items = filtrados
+
+        items.sort(
+            key=lambda e: (
+                e.anio_protocolo,
+                e.numero_escritura or 0,
+                e.actualizado_en,
+            ),
+            reverse=True,
+        )
+        return items
+
+    def obtener_escritura(self, escritura_id: str) -> Optional[ExpedienteEscritura]:
+        for f in self.escrituras_dir.glob(f"*/{escritura_id}.json"):
+            raw = _leer_json_seguro(f)
+            if raw:
+                return ExpedienteEscritura.model_validate(raw)
+        return None
+
+    def guardar_escritura(self, exp: ExpedienteEscritura) -> ExpedienteEscritura:
+        for old in self.escrituras_dir.glob(f"*/{exp.id}.json"):
+            if old.parent.name != str(exp.anio_protocolo):
+                old.unlink()
+        ruta = self._ruta_escritura(exp.id, exp.anio_protocolo)
+        _escritura_atomica_json(ruta, exp.model_dump(mode="json"))
+        return exp
+
+    def eliminar_escritura(self, escritura_id: str) -> bool:
+        eliminado = False
+        for f in self.escrituras_dir.glob(f"*/{escritura_id}.json"):
+            f.unlink()
+            eliminado = True
+        return eliminado
+
+    def sugerir_proximo_correlativo_protocolo(self, anio: Optional[int] = None) -> Dict[str, object]:
+        cfg = self.obtener_config()
+        anio_obj = int(anio or cfg.anio_protocolo_actual)
+        exps = self.listar_escrituras(anio=anio_obj)
+        max_num = max((e.numero_escritura or 0 for e in exps), default=0)
+        base_cfg = cfg.proximo_numero_escritura if anio_obj == cfg.anio_protocolo_actual else 1
+        proximo = max(base_cfg, max_num + 1)
+        return {
+            "anio_protocolo": anio_obj,
+            "proximo_numero_escritura": proximo,
+            "total_escrituras_anio": len(exps),
+        }
+
     # --- ESTADO SINCRONIZACIÓN GOOGLE DRIVE ---
 
     @staticmethod
@@ -429,4 +524,5 @@ class DriveJsonRepository(RepositorioNotarial):
             "cantidad_personas": len(list(self.personas_dir.glob("*.json"))),
             "cantidad_inmuebles": len(list(self.inmuebles_dir.glob("*.json"))),
             "cantidad_actas": len(list(self.actas_dir.glob("*/*.json"))),
+            "cantidad_escrituras": len(list(self.escrituras_dir.glob("*/*.json"))),
         }

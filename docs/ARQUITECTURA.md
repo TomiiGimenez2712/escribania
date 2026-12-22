@@ -8,11 +8,12 @@ Este documento explica las decisiones técnicas del sistema para facilitar su ma
 frontend/ (React + TypeScript + Tailwind CSS)
     │  HTTP / JSON (/api/*)
     ▼
-backend/app/routers/          -> Endpoints FastAPI (actas, personas, inmuebles, fotocopias, configuración)
+backend/app/routers/          -> Endpoints FastAPI (actas, escrituras, personas, inmuebles, fotocopias, configuración)
     │
     ├── backend/app/services/ -> Lógica de dominio pura
-    │      ├── argentine_utils.py  (CUIL, PDF417 DNI, letras, fechas, concordancia de género)
-    │      └── docx_generator.py   (render docxtpl sobre plantillas calibradas + validaciones)
+    │      ├── argentine_utils.py    (CUIL, PDF417 DNI, letras, medidas/superficies m², fechas, género)
+    │      ├── docx_generator.py     (render docxtpl Fase 1: Certificaciones, Libro, Contratos, Fotocopias)
+    │      └── protocolo_generator.py (render docxtpl Fase 2: Escrituras 25 líneas, Catastro, RPI, Concuerda, Minutas, Notas INVICO, Índice Protocolo)
     │
     └── backend/app/repositories/
            ├── base.py             (Interfaz abstracta RepositorioNotarial)
@@ -43,6 +44,7 @@ SQLite utiliza archivos auxiliares (`-wal`, `-shm`) y bloqueos a nivel de sistem
    │   ├── personas/per_xxxxxxxxxx.json
    │   ├── inmuebles/inm_xxxxxxxxxx.json
    │   ├── actas/2026/acta_2026_0120_xxxxxx.json
+   │   ├── escrituras/2026/esc_2026_0013_xxxxxx.json
    │   └── fotocopias/2026/fot_2026_xxxxxxxx.json
    └── documentos/
        └── 2026/
@@ -55,7 +57,14 @@ SQLite utiliza archivos auxiliares (`-wal`, `-shm`) y bloqueos a nivel de sistem
            ├── Constancias_Tramite/
            ├── Autorizaciones/
            ├── Fotocopias/
-           └── Indices/
+           ├── Indices/
+           └── Protocolo/
+               ├── Certificados/
+               ├── Escrituras/
+               ├── Concuerdas/
+               ├── Minutas/
+               ├── Notas_INVICO/
+               └── Indices/
    ```
 2. **Escritura atómica**: se escribe a un archivo `.tmp` único y luego se reemplaza con `os.replace()`. Google Drive nunca sube un archivo a medio escribir.
 3. **Sin caché en memoria desactualizada**: cada consulta lee el estado actual en disco. Apenas Drive baja un archivo nuevo desde otra PC, con hacer clic en **Actualizar** (o cambiar de pestaña) aparece al instante.
@@ -65,14 +74,18 @@ SQLite utiliza archivos auxiliares (`-wal`, `-shm`) y bloqueos a nivel de sistem
 
 ---
 
-## 3. Roadmap sugerido para Fase 2 (Escrituras e IN.VI.CO.)
+## 3. Módulo de Fase 2 implementado (Escrituras, Protocolo e IN.VI.CO.)
 
-Siguiendo la misma arquitectura:
-1. Nuevo modelo `ExpedienteEscritura` en `models/schemas.py` y métodos en `RepositorioNotarial`.
-2. Plantillas calibradas adicionales en `backend/templates/`:
+Siguiendo exactamente la misma arquitectura en capas y sincronización atómica por Google Drive:
+1. **Modelos y persistencia**: `ExpedienteEscritura`, `DatosInmuebleProtocolar`, `DatosInvico`, `DatosCertificadosProtocolo`, `DatosConcuerda`, `DatosPoder`, `DatosDonacionCesion` en `models/schemas.py`, métodos protocolares en `RepositorioNotarial` y `DriveJsonRepository` (`datos/escrituras/<anio>/`).
+2. **Endpoints (`/api/escrituras/*`)**:
+   - `GET /api/escrituras/sugerir-correlativo`, `GET /api/escrituras`, `POST /api/escrituras`, `PUT /api/escrituras/{id}` (con `tipos_a_regenerar` selectivo y HTTP `409` si el Word está abierto), `PATCH /api/escrituras/{id}/estado`, `DELETE /api/escrituras/{id}`.
+   - `POST /api/escrituras/generar-indice`, `POST /api/escrituras/indice/ubicar` y `POST /api/escrituras/util/medidas-letras`.
+3. **Plantillas calibradas de Fase 2 en `backend/templates/`**:
+   - `escritura_protocolo.docx` (A4, `MirrorMargins`, 25 líneas/carilla)
    - `certificado_catastro.docx` y `certificado_rpi.docx`
-   - `escritura_invico_cv_simple.docx`, `escritura_invico_cv_hipoteca.docx`, `escritura_invico_cancelacion.docx`
-   - `concuerda_testimonio.docx` y `minuta_rpi.docx`
-   - `nota_invico_firma.docx`, `nota_invico_devolucion.docx`, `nota_invico_cobro.docx`
-   - `indice_protocolo.docx` (ordenado alfabéticamente por otorgante)
-3. Nueva sección en el menú lateral: **Escrituras / INVICO** con tablero de estados (*Falta Adrema/Resolución* -> *Certificados pedidos* -> *Lista para firma* -> *Firmada* -> *Inscripta*).
+   - `concuerda_testimonio.docx` (Oficio, tabla fija de 9 renglones con texto oculto)
+   - `minuta_rpi.docx` (CV, Hipoteca 1er Grado, Cancelación, Donación)
+   - `nota_invico_firma.docx`, `nota_invico_devolucion.docx`, `nota_invico_entrega_titulo.docx`, `nota_invico_cobro.docx`
+   - `indice_protocolo.docx` (A4 apaisada, ordenado alfabéticamente por Otorgante)
+4. **Interfaz**: nueva sección **Escrituras / INVICO** con tablero de seguimiento por estados, alertas en vivo de vencimiento RPI, asistente de medidas a letras y configuración global institucional en **Configuración**.

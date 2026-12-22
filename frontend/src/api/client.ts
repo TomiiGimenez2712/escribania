@@ -4,8 +4,13 @@ import type {
   ActaUpdate,
   ArchivoGenerado,
   ConfiguracionSistema,
+  CorrelativoProtocoloSugerido,
   CorrelativoSugerido,
+  EstadoExpediente,
   EstadoSincronizacion,
+  ExpedienteEscritura,
+  ExpedienteEscrituraCreate,
+  ExpedienteEscrituraUpdate,
   FotocopiaRegistro,
   FotocopiaRequest,
   Inmueble,
@@ -110,6 +115,57 @@ export const api = {
   listarFotocopias: () => req<FotocopiaRegistro[]>('/api/fotocopias'),
   crearFotocopia: (data: FotocopiaRequest) =>
     req<FotocopiaRegistro>('/api/fotocopias', { method: 'POST', body: JSON.stringify(data) }),
+
+  // Escrituras / Protocolo e IN.VI.CO. (Fase 2)
+  sugerirCorrelativoProtocolo: (anio?: number) =>
+    req<CorrelativoProtocoloSugerido>(
+      `/api/escrituras/sugerir-correlativo${anio ? `?anio=${anio}` : ''}`,
+    ),
+  listarEscrituras: (params?: { anio?: number; tipo?: string; estado?: string; buscar?: string }) => {
+    const sp = new URLSearchParams()
+    if (params?.anio) sp.set('anio', String(params.anio))
+    if (params?.tipo) sp.set('tipo', params.tipo)
+    if (params?.estado) sp.set('estado', params.estado)
+    if (params?.buscar) sp.set('buscar', params.buscar)
+    const q = sp.toString()
+    return req<ExpedienteEscritura[]>(`/api/escrituras${q ? `?${q}` : ''}`)
+  },
+  crearEscritura: (data: ExpedienteEscrituraCreate) =>
+    req<ExpedienteEscritura>('/api/escrituras', { method: 'POST', body: JSON.stringify(data) }),
+  actualizarEscritura: (id: string, data: ExpedienteEscrituraUpdate) =>
+    req<ExpedienteEscritura>(`/api/escrituras/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    }),
+  cambiarEstadoEscritura: (id: string, estado: EstadoExpediente, notas_internas?: string | null) =>
+    req<ExpedienteEscritura>(`/api/escrituras/${id}/estado`, {
+      method: 'PATCH',
+      body: JSON.stringify({ estado, notas_internas }),
+    }),
+  eliminarEscritura: (id: string) =>
+    req<{ ok: boolean }>(`/api/escrituras/${id}`, { method: 'DELETE' }),
+  generarIndiceProtocolo: (anio?: number) =>
+    req<{ ok: boolean; anio: number; cantidad_escrituras: number; archivo: ArchivoGenerado }>(
+      `/api/escrituras/generar-indice${anio ? `?anio=${anio}` : ''}`,
+      { method: 'POST' },
+    ),
+  ubicarIndiceProtocolo: (anio?: number) =>
+    req<{ ok: boolean; archivo: string; ruta: string }>(
+      `/api/escrituras/indice/ubicar${anio ? `?anio=${anio}` : ''}`,
+      { method: 'POST' },
+    ),
+  medidasALetras: (payload: {
+    frente_m?: number | null
+    fondo_m?: number | null
+    contrafrente_m?: number | null
+    contrafondo_m?: number | null
+    calle_frente?: string | null
+    superficie_m2?: number | null
+  }) =>
+    req<{ medidas_texto: string; superficie_texto: string; superficie_estimada_m2: number | null }>(
+      '/api/escrituras/util/medidas-letras',
+      { method: 'POST', body: JSON.stringify(payload) },
+    ),
 
   // Archivos (.docx)
   abrirEnWord: (rutaRelativa: string) =>

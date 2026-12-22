@@ -745,3 +745,191 @@ def estimar_advertencias_desborde(
             "El texto de Observaciones es extenso. Verifique en Word que no pase a una hoja extra."
         )
     return advertencias
+
+
+# --- UTILIDADES PROTOCOLARES Y ESCRITURAS (FASE 2) ---
+
+def _limpiar_apocope_es(texto: str, antes_de_sustantivo_masc: bool = False) -> str:
+    """Corrige apócopes del español notarial (veintiuno -> veintiún, treinta y uno -> treinta y un, uno mil -> un mil)."""
+    t = re.sub(r"\buno mil\b", "un mil", texto, flags=re.IGNORECASE)
+    t = re.sub(r"\bveintiuno mil\b", "veintiún mil", t, flags=re.IGNORECASE)
+    if antes_de_sustantivo_masc:
+        t = re.sub(r"\bveintiuno$", "veintiún", t, flags=re.IGNORECASE)
+        t = re.sub(r"\by uno$", "y un", t, flags=re.IGNORECASE)
+        if t.lower() == "uno":
+            t = "un"
+    return t
+
+
+def numero_escritura_en_letras(n: int) -> str:
+    """Ej: 13 -> 'TRECE (13)', 8 -> 'OCHO (08)'."""
+    letras = num2words(n, lang="es").upper()
+    num_fmt = f"{n:02d}" if n < 10 else str(n)
+    return f"{letras} ({num_fmt})"
+
+
+def monto_en_letras_protocolo(monto: float) -> str:
+    """Estilo de escrituras públicas e IN.VI.CO.:
+    Ej: 47101.45 -> 'Pesos cuarenta y siete mil ciento uno con cuarenta y cinco centavos ($47.101,45)'.
+    """
+    entero = int(math.floor(monto))
+    centavos = int(round((monto - entero) * 100))
+    if centavos == 100:
+        entero += 1
+        centavos = 0
+    letras = _limpiar_apocope_es(num2words(entero, lang="es"))
+    entero_fmt = f"{entero:,}".replace(",", ".")
+    if centavos > 0:
+        cent_letras = _limpiar_apocope_es(num2words(centavos, lang="es"), antes_de_sustantivo_masc=True)
+        return f"Pesos {letras} con {cent_letras} centavos (${entero_fmt},{centavos:02d})"
+    return f"Pesos {letras} (${entero_fmt}=)"
+
+
+def metros_en_letras(valor: float) -> str:
+    """Convierte una medida en metros a redacción notarial exacta.
+    Ej: 9.65 -> 'nueve metros con sesenta y cinco centímetros (9,65 m.)'
+        10.0 -> 'diez metros (10,00 m.)'
+    """
+    entero = int(math.floor(valor))
+    cm = int(round((valor - entero) * 100))
+    if cm == 100:
+        entero += 1
+        cm = 0
+    m_txt = (
+        "un metro"
+        if entero == 1
+        else f"{_limpiar_apocope_es(num2words(entero, lang='es'), antes_de_sustantivo_masc=True)} metros"
+    )
+    num_fmt = f"{entero},{cm:02d}"
+    if cm == 0:
+        return f"{m_txt} ({num_fmt} m.)"
+    cm_txt = (
+        "un centímetro"
+        if cm == 1
+        else f"{_limpiar_apocope_es(num2words(cm, lang='es'), antes_de_sustantivo_masc=True)} centímetros"
+    )
+    return f"{m_txt} con {cm_txt} ({num_fmt} m.)"
+
+
+def superficie_m2_en_letras(valor: float) -> str:
+    """Convierte una superficie en m² a redacción notarial exacta.
+    Ej: 297.31 -> 'doscientos noventa y siete metros cuadrados con treinta y un decímetros cuadrados (297,31 m2.)'
+        210.0  -> 'doscientos diez metros cuadrados (210,00 m2.)'
+    """
+    entero = int(math.floor(valor))
+    dm = int(round((valor - entero) * 100))
+    if dm == 100:
+        entero += 1
+        dm = 0
+    m2_txt = (
+        "un metro cuadrado"
+        if entero == 1
+        else f"{_limpiar_apocope_es(num2words(entero, lang='es'), antes_de_sustantivo_masc=True)} metros cuadrados"
+    )
+    num_fmt = f"{entero:,}".replace(",", ".") + f",{dm:02d}"
+    if dm == 0:
+        return f"{m2_txt} ({num_fmt} m2.)"
+    dm_txt = (
+        "un decímetro cuadrado"
+        if dm == 1
+        else f"{_limpiar_apocope_es(num2words(dm, lang='es'), antes_de_sustantivo_masc=True)} decímetros cuadrados"
+    )
+    return f"{m2_txt} con {dm_txt} ({num_fmt} m2.)"
+
+
+def armar_medidas_texto(
+    frente_m: Optional[float] = None,
+    fondo_m: Optional[float] = None,
+    contrafrente_m: Optional[float] = None,
+    contrafondo_m: Optional[float] = None,
+    calle_frente: Optional[str] = None,
+) -> str:
+    """Asistente para construir el texto notarial de medidas lineales de un lote urbano."""
+    if not frente_m or not fondo_m:
+        return ""
+    calle_str = f" sobre {calle_frente.strip()}" if calle_frente and calle_frente.strip() else ""
+    cf = contrafrente_m if contrafrente_m and contrafrente_m > 0 else None
+    cfon = contrafondo_m if contrafondo_m and contrafondo_m > 0 else None
+
+    if (cf is None or abs(cf - frente_m) < 1e-4) and (cfon is None or abs(cfon - fondo_m) < 1e-4):
+        return (
+            f"{metros_en_letras(frente_m)} de frente{calle_str}, "
+            f"por {metros_en_letras(fondo_m)} de fondo e iguales medidas en sus lados opuestos"
+        )
+    partes = [f"{metros_en_letras(frente_m)} de frente{calle_str}"]
+    if cf is not None and abs(cf - frente_m) >= 1e-4:
+        partes.append(f"por {metros_en_letras(cf)} de contrafrente")
+    if cfon is not None and abs(cfon - fondo_m) >= 1e-4:
+        partes.append(f"por {metros_en_letras(fondo_m)} de fondo")
+        partes.append(f"y {metros_en_letras(cfon)} de contrafondo")
+    else:
+        partes.append(f"por {metros_en_letras(fondo_m)} de fondo e igual contrafondo")
+    return "; ".join(partes)
+
+
+def fecha_protocolo_larga(f: date) -> str:
+    """Ej: '14 de octubre de 2026' (sin cero inicial para estilo protocolar)."""
+    return f"{f.day} de {MESES_ES[f.month]} de {f.year}"
+
+
+def anio_con_punto(anio: int) -> str:
+    """Ej: 2026 -> '2.026.-' (formato Concuerda)."""
+    return f"{anio:,}".replace(",", ".") + ".-"
+
+
+def tratamiento_persona(persona: PersonaBase, minuscula: bool = True) -> str:
+    """Devuelve 'la señora' / 'el señor' según sexo."""
+    if persona.sexo == Sexo.FEMENINO:
+        return "la señora" if minuscula else "La señora"
+    return "el señor" if minuscula else "El señor"
+
+
+def nombre_civil_persona(persona: PersonaBase, mayusculas: bool = False) -> str:
+    """Devuelve 'Nombre Apellido' en formato civil (ej. 'Amalio Isabelino Sandoval')."""
+    raw = f"{persona.nombre.strip()} {persona.apellido.strip()}".strip()
+    if mayusculas:
+        return raw.upper()
+    return " ".join(w.capitalize() if w.isupper() else w for w in raw.split())
+
+
+def redactar_persona_protocolo(
+    persona: PersonaBase,
+    incluir_domicilio: bool = True,
+    incluir_nacionalidad: bool = False,
+    con_negritas: bool = False,
+) -> str:
+    """Redacta la comparecencia de una persona en estilo de Escritura Pública / Minuta RPI."""
+    es_f = persona.sexo == Sexo.FEMENINO
+    nombre_may = nombre_civil_persona(persona, mayusculas=True)
+    nombre_fmt = f"**{nombre_may}**" if con_negritas else nombre_may
+    dni_fmt = formatear_dni(persona.dni)
+
+    cuil_str = ""
+    if persona.cuil and persona.cuil.strip():
+        cuil_str = f", C.U.I.L. N° {formatear_cuil(persona.cuil)}"
+    else:
+        try:
+            cuil_str = f", C.U.I.L. N° {calcular_cuil(persona.dni, persona.sexo)}"
+        except ValueError:
+            cuil_str = ""
+
+    nac_str = ""
+    if persona.fecha_nacimiento:
+        nacido_a = "nacida" if es_f else "nacido"
+        nac_str = f", {nacido_a} el {fecha_protocolo_larga(persona.fecha_nacimiento)}"
+
+    ec = estado_civil_texto(persona)
+    partes = [f"{nombre_fmt}, Documento Nacional de Identidad número {dni_fmt}{cuil_str}{nac_str}, {ec}"]
+
+    if incluir_domicilio and persona.domicilio:
+        domiciliado_a = "domiciliada" if es_f else "domiciliado"
+        partes.append(f"{domiciliado_a} en {domicilio_completo(persona)}")
+
+    if incluir_nacionalidad:
+        nac = nacionalidad_con_genero(persona)
+        if nac.lower() == "argentina":
+            partes.append("argentina nativa" if es_f else "argentino nativo")
+        else:
+            partes.append(f"de nacionalidad {nac}")
+
+    return ", ".join(partes)

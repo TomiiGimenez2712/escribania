@@ -234,6 +234,179 @@ export const Configuracion: React.FC<ConfiguracionProps> = ({
               className="input-campo"
             />
           </div>
+          <div>
+            <label className="etiqueta-campo">DNI de la Escribana</label>
+            <input
+              type="text"
+              value={form.escribana_dni}
+              onChange={(e) => setForm({ ...form, escribana_dni: e.target.value })}
+              className="input-campo"
+            />
+          </div>
+          <div>
+            <label className="etiqueta-campo">CUIT de la Escribana (Cobro IN.VI.CO.)</label>
+            <input
+              type="text"
+              value={form.escribana_cuit}
+              onChange={(e) => setForm({ ...form, escribana_cuit: e.target.value })}
+              className="input-campo"
+            />
+          </div>
+          <div>
+            <label className="etiqueta-campo">CBU de la Escribana (Cobro IN.VI.CO.)</label>
+            <input
+              type="text"
+              value={form.escribana_cbu}
+              onChange={(e) => setForm({ ...form, escribana_cbu: e.target.value })}
+              className="input-campo font-mono text-sm"
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Configuración Global de Protocolo, IN.VI.CO. y Catastro (Fase 2) */}
+      <div className="tarjeta space-y-4">
+        <div>
+          <h3 className="text-xl font-bold text-slate-900 dark:text-white">
+            Protocolo, IN.VI.CO. y Catastro (Configuración Global)
+          </h3>
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+            Si cambia el Interventor del IN.VI.CO., el Decreto, la Directora de Catastro o los gestores autorizados, actualizalo aquí una sola vez y se refleja en todas las escrituras, certificados, minutas y notas.
+          </p>
+        </div>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <div>
+            <label className="etiqueta-campo">Año de Protocolo actual</label>
+            <input
+              type="number"
+              value={form.anio_protocolo_actual}
+              onChange={(e) => setForm({ ...form, anio_protocolo_actual: Number(e.target.value) })}
+              className="input-campo"
+            />
+          </div>
+          <div>
+            <label className="etiqueta-campo">Próximo N° de Escritura base</label>
+            <input
+              type="number"
+              value={form.proximo_numero_escritura}
+              onChange={(e) => setForm({ ...form, proximo_numero_escritura: Number(e.target.value) })}
+              className="input-campo"
+            />
+          </div>
+          <div>
+            <label className="etiqueta-campo">N° Escritura con Decreto/CUIT IN.VI.CO.</label>
+            <input
+              type="text"
+              value={form.invico_escritura_personeria_num}
+              onChange={(e) => setForm({ ...form, invico_escritura_personeria_num: e.target.value })}
+              className="input-campo"
+            />
+          </div>
+
+          <div>
+            <label className="etiqueta-campo">Interventor IN.VI.CO. (Nombre completo)</label>
+            <input
+              type="text"
+              value={form.invico_interventor_nombre}
+              onChange={(e) => setForm({ ...form, invico_interventor_nombre: e.target.value })}
+              className="input-campo"
+            />
+          </div>
+          <div>
+            <label className="etiqueta-campo">Tratamiento / DNI Interventor</label>
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                type="text"
+                value={form.invico_interventor_tratamiento}
+                onChange={(e) => setForm({ ...form, invico_interventor_tratamiento: e.target.value })}
+                placeholder="Doctor"
+                className="input-campo"
+              />
+              <input
+                type="text"
+                value={form.invico_interventor_dni}
+                onChange={(e) => setForm({ ...form, invico_interventor_dni: e.target.value })}
+                placeholder="23.393.091"
+                className="input-campo"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="etiqueta-campo">Decreto N° y Fecha (IN.VI.CO.)</label>
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                type="text"
+                value={form.invico_decreto_numero}
+                onChange={(e) => setForm({ ...form, invico_decreto_numero: e.target.value })}
+                placeholder="51"
+                className="input-campo"
+              />
+              <input
+                type="text"
+                value={form.invico_decreto_fecha}
+                onChange={(e) => setForm({ ...form, invico_decreto_fecha: e.target.value })}
+                placeholder="18/12/2025"
+                className="input-campo"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="etiqueta-campo">Fecha nac. Interventor</label>
+            <input
+              type="text"
+              value={form.invico_interventor_fecha_nac}
+              onChange={(e) => setForm({ ...form, invico_interventor_fecha_nac: e.target.value })}
+              className="input-campo"
+            />
+          </div>
+          <div className="md:col-span-2">
+            <label className="etiqueta-campo">Estado civil Interventor</label>
+            <input
+              type="text"
+              value={form.invico_interventor_estado_civil}
+              onChange={(e) => setForm({ ...form, invico_interventor_estado_civil: e.target.value })}
+              className="input-campo"
+            />
+          </div>
+
+          <div>
+            <label className="etiqueta-campo">Director/a de Catastro</label>
+            <input
+              type="text"
+              value={form.catastro_director}
+              onChange={(e) => setForm({ ...form, catastro_director: e.target.value })}
+              className="input-campo"
+            />
+          </div>
+          <div>
+            <label className="etiqueta-campo">Zona Catastro por defecto</label>
+            <input
+              type="text"
+              value={form.catastro_zona_defecto}
+              onChange={(e) => setForm({ ...form, catastro_zona_defecto: e.target.value })}
+              className="input-campo"
+            />
+          </div>
+          <div>
+            <label className="etiqueta-campo">CUIT IN.VI.CO.</label>
+            <input
+              type="text"
+              value={form.invico_cuit}
+              onChange={(e) => setForm({ ...form, invico_cuit: e.target.value })}
+              className="input-campo"
+            />
+          </div>
+
+          <div className="md:col-span-3">
+            <label className="etiqueta-campo">Gestores autorizados en Catastro (texto oficial)</label>
+            <textarea
+              rows={2}
+              value={form.catastro_gestora_texto}
+              onChange={(e) => setForm({ ...form, catastro_gestora_texto: e.target.value })}
+              className="input-campo text-sm"
+            />
+          </div>
         </div>
       </div>
 

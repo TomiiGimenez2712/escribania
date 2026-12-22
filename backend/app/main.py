@@ -8,7 +8,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from backend.app.config import FRONTEND_DIST_DIR
-from backend.app.routers import actas, configuracion, fotocopias, inmuebles, personas
+from backend.app.routers import actas, configuracion, escrituras, fotocopias, inmuebles, personas
 
 app = FastAPI(
     title="Sistema de Gestión Notarial — Escribanía López",
@@ -30,6 +30,7 @@ app.include_router(personas.router)
 app.include_router(inmuebles.router)
 app.include_router(actas.router)
 app.include_router(fotocopias.router)
+app.include_router(escrituras.router)
 
 
 @app.get("/api/salud")

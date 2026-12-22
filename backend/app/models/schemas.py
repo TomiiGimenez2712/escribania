@@ -49,6 +49,25 @@ class ModoImpresionLibro(str, Enum):
     AMBOS = "ambos"
 
 
+class TipoEscritura(str, Enum):
+    INVICO_CV_SIMPLE = "invico_cv_simple"
+    INVICO_CV_HIPOTECA = "invico_cv_hipoteca"
+    INVICO_CANCELACION_HIPOTECA = "invico_cancelacion_hipoteca"
+    DONACION_SIMPLE = "donacion_simple"
+    CESION_DERECHOS = "cesion_derechos"
+    PODER_GENERAL = "poder_general"
+    PODER_ESPECIAL = "poder_especial"
+
+
+class EstadoExpediente(str, Enum):
+    PENDIENTE_DOCS = "pendiente_docs"
+    CERTIFICADOS_PEDIDOS = "certificados_pedidos"
+    LISTA_PARA_FIRMA = "lista_para_firma"
+    FIRMADA_EN_RPI = "firmada_en_rpi"
+    INSCRIPTA_TERMINADA = "inscripta_terminada"
+    DEVUELTA_INVICO = "devuelta_invico"
+
+
 # --- PERSONAS ---
 
 class PersonaBase(BaseModel):
@@ -329,3 +348,233 @@ class ConfiguracionSistema(BaseModel):
         default="",
         description="Ruta local de la carpeta sincronizada con Google Drive donde se guardan datos y documentos",
     )
+    # --- Configuración Global Protocolar / IN.VI.CO. / Catastro (Fase 2) ---
+    escribana_dni: str = "25.606.611"
+    escribana_cuit: str = "23-25606611-4"
+    escribana_cbu: str = "0940099360000659660026"
+    anio_protocolo_actual: int = 2026
+    proximo_numero_escritura: int = 1
+    invico_interventor_nombre: str = "LIZARDO GERMAN GONZALEZ"
+    invico_interventor_tratamiento: str = "Doctor"
+    invico_interventor_dni: str = "23.393.091"
+    invico_interventor_fecha_nac: str = "4 de marzo de 1974"
+    invico_interventor_estado_civil: str = "casado en primeras nupcias con Lorena Soledad Kowacz"
+    invico_decreto_numero: str = "51"
+    invico_decreto_fecha: str = "18/12/2025"
+    invico_cuit: str = "30-63235151-4"
+    invico_domicilio: str = "Avenida Italia Nº 460 de la ciudad de Corrientes Capital"
+    invico_escritura_personeria_num: str = "2"
+    catastro_director: str = "Dra. Yenhy Contte"
+    catastro_zona_defecto: str = "4"
+    catastro_gestora_texto: str = (
+        "MIRTA SILVIA DAVIS DE CABALLERO, D.N.I. N° 13.611.784, nacida el 23/11/57, argentina nativa, "
+        "domiciliada en calle Alberdi 1765, Monoblock A, Departamento 23, de la ciudad de Corrientes Capital; "
+        "y/o Ismael Antonio Caballero: D.N.I. N° 33.214.798, domiciliado en calle Alberdi 1765 de la ciudad de Corrientes Capital."
+    )
+    rpi_destinatario: str = "SRA. DIRECTORA DEL REGISTRO DE LA PROPIEDAD INMUEBLE"
+
+
+# --- FASE 2: PROTOCOLO Y EXPEDIENTES IN.VI.CO. ---
+
+class DatosInmuebleProtocolar(BaseModel):
+    inmueble_id: Optional[str] = None
+    localidad: str = Field(default="Santa Lucía")
+    departamento: str = Field(default="Lavalle")
+    provincia: str = Field(default="Corrientes")
+    barrio: Optional[str] = Field(default=None, description="Ej: Barrio 50 Viviendas")
+    manzana: Optional[str] = Field(default=None, description="Ej: C o 41")
+    casa_numero: Optional[str] = Field(default=None, description="Ej: 11 o 26")
+    lote_parcela: Optional[str] = Field(default=None, description="Ej: LOTE número veintiséis (26) o PARCELA 23")
+    plano_mensura: Optional[str] = Field(default=None, description="Ej: 1429-C o 2250-H")
+    agrimensor: Optional[str] = Field(default=None, description="Ej: Mezzi Giuseppe")
+    fecha_inscripcion_catastro: Optional[str] = Field(default=None, description="Ej: 02 de julio de 2026")
+    # Medidas numéricas opcionales (para asistente a letras)
+    frente_m: Optional[float] = None
+    fondo_m: Optional[float] = None
+    contrafrente_m: Optional[float] = None
+    contrafondo_m: Optional[float] = None
+    calle_frente: Optional[str] = None
+    medidas_texto: Optional[str] = Field(
+        default=None,
+        description="Texto completo de medidas lineales; si se omite se genera desde frente/fondo",
+    )
+    superficie_m2: Optional[float] = None
+    superficie_texto: Optional[str] = Field(
+        default=None,
+        description="Texto de superficie total (en letras y números); si se omite se genera desde superficie_m2",
+    )
+    lindero_norte: Optional[str] = None
+    lindero_sur: Optional[str] = None
+    lindero_este: Optional[str] = None
+    lindero_oeste: Optional[str] = None
+    linderos_texto: Optional[str] = Field(
+        default=None,
+        description="Texto libre de linderos si son Noreste/Sureste/Suroeste/Noroeste o complejos",
+    )
+    matricula_rpi: Optional[str] = Field(default=None, description="Ej: Folio Real Matrícula N° 1958")
+    departamento_rpi: Optional[str] = Field(default=None, description="Ej: San Roque o Lavalle")
+    anio_inscripcion_rpi: Optional[str] = Field(default=None, description="Ej: 1995 o el 16/10/2002")
+    en_mayor_extension: bool = True
+    adrema: Optional[str] = Field(default=None, description="Ej: V2-000604-1")
+    nomenclatura_catastral: Optional[str] = None
+    valuacion_fiscal: Optional[float] = None
+    antecedente_dominio: Optional[str] = Field(
+        default=None,
+        description="Relación de antecedentes de dominio (obligatorio para Minuta RPI)",
+    )
+    descripcion_ubicacion_custom: Optional[str] = Field(
+        default=None,
+        description="Texto opcional de ubicación si no es Unidad Habitacional estándar (ej. parcela rural/urbana)",
+    )
+
+
+class DatosInvico(BaseModel):
+    numero_expediente: str = Field(default="", description="Ej: 900-005004/2012")
+    cantidad_fojas_expediente: Optional[int] = Field(default=None, description="Ej: 31")
+    numero_resolucion: Optional[str] = Field(default=None, description="Ej: 0841")
+    fecha_resolucion: Optional[str] = Field(default=None, description="Ej: 24 de octubre de 2001")
+    numero_minuta: Optional[str] = Field(default=None, description="Ej: 37878")
+    fecha_minuta: Optional[str] = Field(default=None, description="Ej: 15 de mayo de 2025")
+    precio_total: Optional[float] = Field(default=None, description="Precio total de venta o monto hipotecado")
+    # Campos para Compraventa con Hipoteca
+    mes_valores_precio: Optional[str] = Field(default=None, description="Ej: mayo de 2026")
+    plazo_anios: int = Field(default=29, ge=1, le=50)
+    cantidad_cuotas: int = Field(default=350, ge=1, le=600)
+    valor_cuota_actual: Optional[float] = None
+    interes_anual: float = Field(default=12.0)
+    interes_punitorio: float = Field(default=25.0)
+    # Campos para Cancelación de Hipoteca
+    escritura_antecedente_numero: Optional[int] = None
+    escritura_antecedente_fecha: Optional[str] = Field(default=None, description="Ej: 02/10/2002")
+    escritura_antecedente_escribano: Optional[str] = Field(
+        default=None, description="Ej: la escribana María de los Ángeles Davis de Dutto, de la ciudad de Santa Lucía"
+    )
+    fecha_inscripcion_hipoteca: Optional[str] = Field(default=None, description="Ej: 16/10/2002")
+    # Devolución / Observaciones a IN.VI.CO.
+    motivo_devolucion: Optional[str] = Field(
+        default=None,
+        description="Ej: no posee adjudicación de Adrema según Plano de Mensura...",
+    )
+
+
+class DatosCertificadosProtocolo(BaseModel):
+    fecha_pedido_catastro: Optional[date] = None
+    zona_catastro: str = Field(default="4")
+    fecha_pedido_rpi: Optional[date] = None
+    numero_certificado_rpi: Optional[str] = Field(default=None, description="Ej: 21141")
+    numero_certificado_rpi_2: Optional[str] = Field(
+        default=None, description="Segundo N° de certificado RPI (inhibiciones de compradores en CV c/ Hipoteca)"
+    )
+    fecha_certificado_rpi: Optional[date] = None
+    escritura_agregado_certificados: Optional[int] = Field(
+        default=None, description="Si el original se agregó a otra escritura previa del protocolo"
+    )
+    dias_vigencia_rpi: int = Field(default=30, ge=5, le=90)
+
+
+class DatosConcuerda(BaseModel):
+    folios_protocolo: str = Field(default="", description="Ej: 26 y 27")
+    numero_testimonio: str = Field(default="Primer", description="Primer, Segundo, etc.")
+    fojas_testimonio: str = Field(default="", description="Ej: “T”00063936/37 (Fotocopiados)")
+    cantidad_fojas_testimonio: int = Field(default=3, ge=1, le=50)
+    fojas_testimonio_hipoteca: Optional[str] = Field(
+        default=None, description="Para el 2do testimonio (Hipoteca) en CV con Hipoteca"
+    )
+    cantidad_fojas_testimonio_hipoteca: Optional[int] = Field(default=None, ge=1, le=50)
+    fecha_expedicion: Optional[date] = None
+    destinatario_custom: Optional[str] = Field(
+        default=None, description="Ej: Autorizado: Santiago Araujo (si se omite se infiere)"
+    )
+
+
+class DatosPoder(BaseModel):
+    apoderado_tratamiento: str = Field(default="la Doctora", description="la Doctora / el Doctor / el señor / la señora")
+    apoderado_nombre: str = Field(default="", description="Nombre y apellido del apoderado/a")
+    apoderado_dni: Optional[str] = None
+    apoderado_cuit: Optional[str] = None
+    apoderado_domicilio: Optional[str] = None
+    apoderado_matricula: Optional[str] = Field(
+        default=None, description="Ej: Abogada del foro de la Segunda Circunscripción Judicial, Matrícula Profesional N° 12075"
+    )
+    caratula_expediente: Optional[str] = Field(
+        default=None, description="Carátula del juicio o expediente específico (obligatorio en Poder Especial)"
+    )
+    numero_expediente_judicial: Optional[str] = None
+    juzgado: Optional[str] = Field(default=None, description="Ej: Juzgado Civil y Comercial N° 1 de Goya")
+    facultades_extra: Optional[str] = None
+
+
+class DatosDonacionCesion(BaseModel):
+    es_gratuita: bool = True
+    monto_precio: Optional[float] = None
+    con_asentimiento_conyugal: bool = False
+    conyuge_asentimiento: Optional[PersonaBase] = None
+    con_reserva_usufructo: bool = False
+    es_cesion_hereditaria: bool = False
+    anios_posesion: int = Field(default=30, ge=1, le=100)
+    clausula_extra: Optional[str] = None
+
+
+class ExpedienteEscrituraCreate(BaseModel):
+    tipo: TipoEscritura
+    estado: EstadoExpediente = EstadoExpediente.PENDIENTE_DOCS
+    anio_protocolo: int = Field(default=2026, ge=2020, le=2100)
+    numero_escritura: Optional[int] = Field(
+        default=None, ge=1, description="Puede quedar vacío mientras solo se piden certificados"
+    )
+    fecha_escritura: Optional[date] = None
+    otorgantes: List[ComparecienteActa] = Field(
+        default_factory=list,
+        description="En trámites IN.VI.CO. puede quedar vacío (otorga el IN.VI.CO.); en particulares van los donantes/cedentes/poderdantes.",
+    )
+    beneficiarios: List[ComparecienteActa] = Field(
+        default_factory=list,
+        description="Compradores/adjudicatarios/deudores (IN.VI.CO.), donatarios o cesionarios.",
+    )
+    datos_inmueble: Optional[DatosInmuebleProtocolar] = None
+    datos_invico: Optional[DatosInvico] = None
+    datos_certificados: Optional[DatosCertificadosProtocolo] = None
+    datos_concuerda: Optional[DatosConcuerda] = None
+    datos_poder: Optional[DatosPoder] = None
+    datos_donacion_cesion: Optional[DatosDonacionCesion] = None
+    notas_internas: Optional[str] = None
+    tipos_a_generar: Optional[List[str]] = Field(
+        default=None,
+        description=(
+            "Opcional: subconjunto de documentos a generar (ej: ['certificado_catastro', 'certificado_rpi']). "
+            "Si es None, genera todos los que correspondan al tipo de escritura."
+        ),
+    )
+
+
+class ExpedienteEscrituraUpdate(ExpedienteEscrituraCreate):
+    tipos_a_regenerar: Optional[List[str]] = Field(
+        default=None,
+        description="Lista opcional de tipo_archivo a regenerar sin pisar los demás .docx editados a mano.",
+    )
+
+
+class EstadoExpedientePatch(BaseModel):
+    estado: EstadoExpediente
+    notas_internas: Optional[str] = None
+
+
+class ExpedienteEscritura(ExpedienteEscrituraCreate):
+    id: str
+    resumen_otorgante: str
+    resumen_a_favor_de: str
+    resumen_objeto: str
+    folios_resumen: str = ""
+    archivos_generados: List[ArchivoGenerado] = Field(default_factory=list)
+    advertencias: List[str] = Field(default_factory=list)
+    creado_en: datetime
+    actualizado_en: datetime
+
+
+class MedidasLetrasRequest(BaseModel):
+    frente_m: Optional[float] = None
+    fondo_m: Optional[float] = None
+    contrafrente_m: Optional[float] = None
+    contrafondo_m: Optional[float] = None
+    calle_frente: Optional[str] = None
+    superficie_m2: Optional[float] = None

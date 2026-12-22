@@ -16,6 +16,7 @@ import re
 from typing import List, Optional, Tuple
 
 from docx import Document
+from docx.enum.section import WD_ORIENT
 from docx.enum.table import WD_ROW_HEIGHT_RULE, WD_TABLE_ALIGNMENT
 from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_LINE_SPACING
 from docx.oxml import OxmlElement, parse_xml
@@ -974,6 +975,576 @@ def construir_indice_libro() -> Path:
     return out
 
 
+# =============================================================================
+# FASE 2 — PLANTILLAS DE PROTOCOLO Y EXPEDIENTES IN.VI.CO.
+# =============================================================================
+
+def _add_linea_simple(
+    doc: Document,
+    texto: str,
+    size: float = 11.5,
+    bold: bool = False,
+    align: WD_ALIGN_PARAGRAPH = WD_ALIGN_PARAGRAPH.LEFT,
+    space_after_pt: float = 4.0,
+    line_spacing: float = 1.15,
+) -> None:
+    p = doc.add_paragraph()
+    p.alignment = align
+    p.paragraph_format.space_before = Pt(0)
+    p.paragraph_format.space_after = Pt(space_after_pt)
+    p.paragraph_format.line_spacing = line_spacing
+    partes = re.split(r"(\*\*.*?\*\*)", texto)
+    for parte in partes:
+        if not parte:
+            continue
+        es_b = bold or (parte.startswith("**") and parte.endswith("**") and len(parte) > 4)
+        contenido = parte[2:-2] if (parte.startswith("**") and parte.endswith("**") and len(parte) > 4) else parte
+        r = p.add_run(contenido)
+        r.font.name = "Times New Roman"
+        r.font.size = Pt(size)
+        r.bold = es_b
+
+
+# 13. ESCRITURA MATRIZ DE PROTOCOLO (A4, 25 líneas por carilla, márgenes simétricos)
+def construir_escritura_protocolo() -> Path:
+    doc = Document()
+    _configurar_pagina(
+        doc,
+        w_cm=21.0,
+        h_cm=29.7,
+        t_cm=3.50,
+        b_cm=0.60,
+        l_cm=4.40,
+        r_cm=2.00,
+        espejar_margenes=True,
+    )
+    if doc.paragraphs:
+        p0 = doc.paragraphs[0]
+        p0._element.getparent().remove(p0._element)
+
+    p = doc.add_paragraph()
+    p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+    p.paragraph_format.space_before = Pt(0)
+    p.paragraph_format.space_after = Pt(0)
+    p.paragraph_format.line_spacing_rule = WD_LINE_SPACING.MULTIPLE
+    p.paragraph_format.line_spacing = 2.4
+    r = p.add_run("{{r cuerpo_escritura }}")
+    r.font.name = "Times New Roman"
+    r.font.size = Pt(10.5)
+
+    out = TEMPLATES_DIR / "escritura_protocolo.docx"
+    doc.save(out)
+    return out
+
+
+# 14. PEDIDO DE CERTIFICADO VALUATORIO A CATASTRO
+def construir_certificado_catastro() -> Path:
+    doc = Document()
+    _configurar_pagina(doc, w_cm=21.59, h_cm=27.94, t_cm=3.50, b_cm=2.50, l_cm=3.30, r_cm=2.30)
+    if doc.paragraphs:
+        p0 = doc.paragraphs[0]
+        p0._element.getparent().remove(p0._element)
+
+    _add_linea_simple(doc, "**Referencia:** Certificado Valuatorio. ZONA N° {{ zona_catastro }}.", size=11.5, align=WD_ALIGN_PARAGRAPH.RIGHT, space_after_pt=6)
+    _add_linea_simple(doc, "Santa Lucía, Corrientes, {{ fecha_pedido_larga }}.", size=11.5, align=WD_ALIGN_PARAGRAPH.RIGHT, space_after_pt=12)
+    _add_linea_simple(doc, "**Al Sr. Director / Sra. Directora de la Dirección General de Catastro y Cartografía**", size=11.5, space_after_pt=2)
+    _add_linea_simple(doc, "**{{ catastro_director }}**", size=11.5, space_after_pt=2)
+    _add_linea_simple(doc, "S--------------------/------------------D:", size=11.5, space_after_pt=14)
+    _add_linea_simple(
+        doc,
+        "**SÍRVASE CERTIFICAR** la valuación fiscal del inmueble descripto bajo **Adrema: {{ adrema }}**{% if detalle_inmueble_corto %} ({{ detalle_inmueble_corto }}){% endif %}.",
+        size=11.5,
+        align=WD_ALIGN_PARAGRAPH.JUSTIFY,
+        space_after_pt=10,
+        line_spacing=1.35,
+    )
+    _add_linea_simple(
+        doc,
+        "**OBJETO:** {{ objeto_catastro }}",
+        size=11.5,
+        align=WD_ALIGN_PARAGRAPH.JUSTIFY,
+        space_after_pt=10,
+        line_spacing=1.35,
+    )
+    _add_linea_simple(
+        doc,
+        "**SOLICITANTE:** Escribana {{ escribana_nombre }}, D.N.I. N° {{ escribana_dni }}, {{ escribana_caracter }}, con domicilio legal y constituido en {{ sede_completa }}, Provincia de Corrientes; Email: {{ email }}; celular: {{ telefono }}.",
+        size=11.5,
+        align=WD_ALIGN_PARAGRAPH.JUSTIFY,
+        space_after_pt=10,
+        line_spacing=1.35,
+    )
+    _add_linea_simple(
+        doc,
+        "**AUTORIZACIÓN:** Autorizo suficientemente para diligenciar a: {{ catastro_gestora_texto }}",
+        size=11.5,
+        align=WD_ALIGN_PARAGRAPH.JUSTIFY,
+        space_after_pt=16,
+        line_spacing=1.35,
+    )
+    _add_linea_simple(doc, "Sin otro particular, saludo a Ud. atentamente.", size=11.5, space_after_pt=36)
+    _add_linea_simple(doc, "_______________________________________", size=11.0, align=WD_ALIGN_PARAGRAPH.RIGHT, space_after_pt=2)
+    _add_linea_simple(doc, "**Escribana {{ escribana_nombre }}**", size=11.0, align=WD_ALIGN_PARAGRAPH.RIGHT, space_after_pt=2)
+    _add_linea_simple(doc, "{{ escribana_caracter }}", size=10.5, align=WD_ALIGN_PARAGRAPH.RIGHT, space_after_pt=0)
+
+    out = TEMPLATES_DIR / "certificado_catastro.docx"
+    doc.save(out)
+    return out
+
+
+# 15. PEDIDO DE CERTIFICADO DE DOMINIO E INHIBICIONES AL RPI
+def construir_certificado_rpi() -> Path:
+    doc = Document()
+    _configurar_pagina(doc, w_cm=21.59, h_cm=35.57, t_cm=3.00, b_cm=2.00, l_cm=3.00, r_cm=1.80)
+    if doc.paragraphs:
+        p0 = doc.paragraphs[0]
+        p0._element.getparent().remove(p0._element)
+
+    _add_linea_simple(doc, "Santa Lucía, Corrientes, {{ fecha_pedido_larga }}.", size=11.5, align=WD_ALIGN_PARAGRAPH.RIGHT, space_after_pt=12)
+    _add_linea_simple(doc, "**A LA**", size=11.5, space_after_pt=2)
+    _add_linea_simple(doc, "**{{ rpi_destinatario }}**", size=11.5, space_after_pt=2)
+    _add_linea_simple(doc, "**SU DESPACHO — CORRIENTES**", size=11.5, space_after_pt=14)
+    _add_linea_simple(
+        doc,
+        "**Sírvase CERTIFICAR** {{ texto_inhibiciones_rpi }}",
+        size=11.5,
+        align=WD_ALIGN_PARAGRAPH.JUSTIFY,
+        space_after_pt=10,
+        line_spacing=1.35,
+    )
+    _add_linea_simple(
+        doc,
+        "Y si el siguiente inmueble consistente en {{ descripcion_inmueble_rpi }} se halla inscripto en debida forma a nombre de {{ titular_registral }}, ha sufrido modificaciones de dominio o reconoce algún gravamen.",
+        size=11.5,
+        align=WD_ALIGN_PARAGRAPH.JUSTIFY,
+        space_after_pt=10,
+        line_spacing=1.35,
+    )
+    _add_linea_simple(
+        doc,
+        "**INSCRIPCIÓN:** {{ texto_inscripcion_rpi }}",
+        size=11.5,
+        align=WD_ALIGN_PARAGRAPH.JUSTIFY,
+        space_after_pt=10,
+        line_spacing=1.35,
+    )
+    _add_linea_simple(
+        doc,
+        "**OBJETO:** {{ objeto_rpi }}",
+        size=11.5,
+        align=WD_ALIGN_PARAGRAPH.JUSTIFY,
+        space_after_pt=14,
+        line_spacing=1.35,
+    )
+    _add_linea_simple(
+        doc,
+        "**SOLICITANTE:** Escribana {{ escribana_nombre }}, {{ escribana_caracter }} ({{ sede_completa }}).",
+        size=11.0,
+        align=WD_ALIGN_PARAGRAPH.JUSTIFY,
+        space_after_pt=18,
+    )
+    _add_linea_simple(doc, "Saluda atentamente.", size=11.5, space_after_pt=36)
+    _add_linea_simple(doc, "_______________________________________", size=11.0, align=WD_ALIGN_PARAGRAPH.RIGHT, space_after_pt=2)
+    _add_linea_simple(doc, "**Escribana {{ escribana_nombre }}**", size=11.0, align=WD_ALIGN_PARAGRAPH.RIGHT, space_after_pt=0)
+
+    out = TEMPLATES_DIR / "certificado_rpi.docx"
+    doc.save(out)
+    return out
+
+
+# 16. CONCUERDA / TESTIMONIO (Oficio 21.59 x 33.02 cm, tabla fija 9 renglones calibrados)
+def construir_concuerda_testimonio() -> Path:
+    doc = Document()
+    _configurar_pagina(doc, w_cm=21.59, h_cm=33.02, t_cm=3.75, b_cm=1.90, l_cm=1.90, r_cm=1.90)
+    if doc.paragraphs:
+        p0 = doc.paragraphs[0]
+        p0._element.getparent().remove(p0._element)
+
+    # Ancho útil: 21.59 - 1.90 - 1.90 = 17.79 cm
+    # Altura por renglón: ~0.95 cm (equivalente a Times 12pt x interlineado 2.05)
+    ancho_conc = 17.79
+    h_fila = 0.95
+    oc = COLOR_OCULTO_CERT
+    nk = COLOR_NEGRO
+
+    filas_conc = [
+        # Renglón 1: Folios del protocolo a la derecha
+        (h_fila, WD_ROW_HEIGHT_RULE.EXACTLY, [
+            ("CONCUERDA con su matriz que pasó ante mí al folio ", 11.5, True, oc, 24.0, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("{{ folios_protocolo }}", 12.0, False, nk, 24.0, True, WD_ALIGN_PARAGRAPH.LEFT),
+        ]),
+        # Renglón 2: N° Registro + Ciudad
+        (h_fila, WD_ROW_HEIGHT_RULE.EXACTLY, [
+            ("del Registro Notarial N° ", 11.5, True, oc, 24.0, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("{{ registro_numero }}", 12.0, False, nk, 24.0, True, WD_ALIGN_PARAGRAPH.CENTER),
+            ("con asiento en ", 11.5, True, oc, 24.0, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("{{ ciudad_sede }}", 12.0, False, nk, 24.0, True, WD_ALIGN_PARAGRAPH.LEFT),
+        ]),
+        # Renglón 3: Escribana
+        (h_fila, WD_ROW_HEIGHT_RULE.EXACTLY, [
+            ("autorizada por ", 11.5, True, oc, 24.0, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("La Escribana {{ escribana_nombre }}", 12.0, False, nk, 24.0, True, WD_ALIGN_PARAGRAPH.LEFT),
+        ]),
+        # Renglón 4: Destinatario (en negrita como en las originales)
+        (h_fila, WD_ROW_HEIGHT_RULE.EXACTLY, [
+            ("Para ", 11.5, True, oc, 24.0, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("{{ destinatario_concuerda }}", 12.0, False, nk, 24.0, True, WD_ALIGN_PARAGRAPH.LEFT, True),
+        ]),
+        # Renglón 5: Carácter (Adscripta)
+        (h_fila, WD_ROW_HEIGHT_RULE.EXACTLY, [
+            ("en mi carácter de ", 11.5, True, oc, 24.0, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("{{ caracter_corto }}", 12.0, False, nk, 24.0, True, WD_ALIGN_PARAGRAPH.LEFT),
+        ]),
+        # Renglón 6: Número de testimonio (Primer / Segundo)
+        (h_fila, WD_ROW_HEIGHT_RULE.EXACTLY, [
+            ("expido este ", 11.5, True, oc, 24.0, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("{{ numero_testimonio }}", 12.0, False, nk, 24.0, True, WD_ALIGN_PARAGRAPH.LEFT),
+        ]),
+        # Renglón 7: Fojas de testimonio + Cantidad
+        (h_fila, WD_ROW_HEIGHT_RULE.EXACTLY, [
+            (" ", 11.5, True, oc, 24.0, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("{{ fojas_testimonio }}", 12.0, False, nk, 24.0, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("fojas: ", 11.5, True, oc, 24.0, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("{{ cantidad_fojas_testimonio }}", 12.0, False, nk, 24.0, True, WD_ALIGN_PARAGRAPH.LEFT),
+        ]),
+        # Renglón 8: Lugar + Día en letras
+        (h_fila, WD_ROW_HEIGHT_RULE.EXACTLY, [
+            ("En ", 11.5, True, oc, 24.0, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("{{ lugar_concuerda }}", 12.0, False, nk, 24.0, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("a los ", 11.5, True, oc, 24.0, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("{{ dia_letras }}", 12.0, False, nk, 24.0, True, WD_ALIGN_PARAGRAPH.LEFT),
+        ]),
+        # Renglón 9: Mes + Año con punto
+        (h_fila, WD_ROW_HEIGHT_RULE.EXACTLY, [
+            ("días del mes de ", 11.5, True, oc, 24.0, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("{{ mes_nombre }}", 12.0, False, nk, 24.0, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("del año ", 11.5, True, oc, 24.0, True, WD_ALIGN_PARAGRAPH.LEFT),
+            ("{{ anio_con_punto }}", 12.0, False, nk, 24.0, True, WD_ALIGN_PARAGRAPH.LEFT),
+        ]),
+    ]
+
+    # Insertar anchos exactos (suma = 17.79 cm en cada fila)
+    anchos_por_fila = [
+        [14.20, 3.59],
+        [7.20, 2.50, 2.50, 5.59],
+        [5.50, 12.29],
+        [2.50, 15.29],
+        [6.20, 11.59],
+        [3.20, 14.59],
+        [1.00, 11.00, 2.20, 3.59],
+        [6.00, 5.80, 1.50, 4.49],
+        [4.20, 5.80, 2.40, 5.39],
+    ]
+    filas_con_anchos = []
+    for (h_c, h_r, specs), ws in zip(filas_conc, anchos_por_fila):
+        nuevos_specs = []
+        for spec, w in zip(specs, ws):
+            # spec: (txt, f_sz, hid, col, ls_pt, exact_ls, align[, is_bold])
+            if len(spec) == 8:
+                nuevos_specs.append((spec[0], w, spec[1], spec[2], spec[3], spec[4], spec[5], spec[6], spec[7]))
+            else:
+                nuevos_specs.append((spec[0], w, spec[1], spec[2], spec[3], spec[4], spec[5], spec[6]))
+        filas_con_anchos.append((h_c, h_r, nuevos_specs))
+
+    _crear_tabla_formulario_fijo(doc, ancho_conc, filas_con_anchos)
+
+    out = TEMPLATES_DIR / "concuerda_testimonio.docx"
+    doc.save(out)
+    return out
+
+
+# 17. MINUTA PARA REGISTRO DE LA PROPIEDAD INMUEBLE (CV, Hipoteca, Cancelación, Donación)
+def construir_minuta_rpi() -> Path:
+    doc = Document()
+    _configurar_pagina(doc, w_cm=21.0, h_cm=29.7, t_cm=3.50, b_cm=2.00, l_cm=2.60, r_cm=1.20)
+    if doc.paragraphs:
+        p0 = doc.paragraphs[0]
+        p0._element.getparent().remove(p0._element)
+
+    p_tit = doc.add_paragraph()
+    p_tit.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p_tit.paragraph_format.space_after = Pt(10)
+    r_tit = p_tit.add_run("{{ titulo_minuta }}")
+    r_tit.font.name = "Times New Roman"
+    r_tit.font.size = Pt(12)
+    r_tit.bold = True
+
+    p_loop_ini = doc.add_paragraph()
+    p_loop_ini.add_run("{%p for bloque in bloques_minuta %}")
+
+    p_item = doc.add_paragraph()
+    p_item.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+    p_item.paragraph_format.space_before = Pt(0)
+    p_item.paragraph_format.space_after = Pt(4)
+    p_item.paragraph_format.line_spacing = 1.15
+    r_item = p_item.add_run("{{r bloque }}")
+    r_item.font.name = "Times New Roman"
+    r_item.font.size = Pt(10.5)
+
+    p_loop_fin = doc.add_paragraph()
+    p_loop_fin.add_run("{%p endfor %}")
+
+    out = TEMPLATES_DIR / "minuta_rpi.docx"
+    doc.save(out)
+    return out
+
+
+# 18. NOTA A IN.VI.CO. — ENTREGA PARA FIRMA DEL INTERVENTOR (DUPLICADA EN 1 HOJA A4)
+def construir_nota_invico_firma() -> Path:
+    doc = Document()
+    _configurar_pagina(doc, w_cm=21.0, h_cm=29.7, t_cm=1.30, b_cm=1.00, l_cm=1.70, r_cm=1.30)
+    if doc.paragraphs:
+        p0 = doc.paragraphs[0]
+        p0._element.getparent().remove(p0._element)
+
+    for copia in range(2):
+        _add_linea_simple(doc, "Corrientes Capital, {{ fecha_nota_larga }}.", size=11.0, align=WD_ALIGN_PARAGRAPH.RIGHT, space_after_pt=6)
+        _add_linea_simple(doc, "**Al Sr. Interventor del IN.VI.CO.**", size=11.0, space_after_pt=1)
+        _add_linea_simple(doc, "**{{ interventor_tratamiento }} {{ interventor_nombre }}**", size=11.0, space_after_pt=1)
+        _add_linea_simple(doc, "S--------------------/-------------------D:", size=11.0, space_after_pt=8)
+        _add_linea_simple(
+            doc,
+            "La que suscribe Escribana Pública Nacional, **{{ escribana_nombre }}**, de la localidad de {{ ciudad_defecto }}, tiene el agrado de dirigirse a Ud. y por su intermedio a quien corresponda, a los efectos de entregar el siguiente expediente debido a que se formalizó la escritura respectiva:",
+            size=11.0,
+            align=WD_ALIGN_PARAGRAPH.JUSTIFY,
+            space_after_pt=6,
+            line_spacing=1.2,
+        )
+        _add_linea_simple(
+            doc,
+            "* **Expediente N° {{ numero_expediente }}**; Escritura N° **{{ numero_escritura }}**, de fecha **{{ fecha_escritura_corta }}**, de **{{ tipo_acto_mayus }}** otorgada por el IN.VI.CO. a favor de **{{ beneficiarios_texto }}** ({{ localidad_inmueble }} — Departamento de {{ departamento_inmueble }}).",
+            size=11.0,
+            align=WD_ALIGN_PARAGRAPH.JUSTIFY,
+            space_after_pt=6,
+            line_spacing=1.2,
+        )
+        _add_linea_simple(
+            doc,
+            "Asimismo adjunto la escritura Matriz para la correspondiente firma del Sr. Interventor.",
+            size=11.0,
+            align=WD_ALIGN_PARAGRAPH.JUSTIFY,
+            space_after_pt=8,
+        )
+        _add_linea_simple(doc, "Sin otro particular, saluda a Ud. muy atentamente.", size=11.0, space_after_pt=28 if copia == 0 else 18)
+        _add_linea_simple(doc, "_______________________________________", size=10.5, align=WD_ALIGN_PARAGRAPH.RIGHT, space_after_pt=1)
+        _add_linea_simple(doc, "Escribana {{ escribana_nombre }} — Reg. N° {{ registro_numero }}", size=10.0, align=WD_ALIGN_PARAGRAPH.RIGHT, space_after_pt=28 if copia == 0 else 0)
+        if copia == 0:
+            _add_linea_simple(doc, "- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -", size=9.0, align=WD_ALIGN_PARAGRAPH.CENTER, space_after_pt=20)
+
+    out = TEMPLATES_DIR / "nota_invico_firma.docx"
+    doc.save(out)
+    return out
+
+
+# 19. NOTA A IN.VI.CO. — DEVOLUCIÓN DE EXPEDIENTE (FALTA ADREMA / RESOLUCIÓN / OTRO)
+def construir_nota_invico_devolucion() -> Path:
+    doc = Document()
+    _configurar_pagina(doc, w_cm=21.0, h_cm=29.7, t_cm=1.70, b_cm=1.00, l_cm=2.40, r_cm=1.30)
+    if doc.paragraphs:
+        p0 = doc.paragraphs[0]
+        p0._element.getparent().remove(p0._element)
+
+    for copia in range(2):
+        _add_linea_simple(doc, "Corrientes Capital, {{ fecha_nota_larga }}.", size=11.0, align=WD_ALIGN_PARAGRAPH.RIGHT, space_after_pt=6)
+        _add_linea_simple(doc, "**Al Sr. Interventor del IN.VI.CO.**", size=11.0, space_after_pt=1)
+        _add_linea_simple(doc, "**{{ interventor_tratamiento }} {{ interventor_nombre }}**", size=11.0, space_after_pt=1)
+        _add_linea_simple(doc, "S--------------------/-------------------D:", size=11.0, space_after_pt=8)
+        _add_linea_simple(
+            doc,
+            "La que suscribe Escribana Pública Nacional, **{{ escribana_nombre }}**, de la localidad de {{ ciudad_defecto }}, tiene el agrado de dirigirse a Ud. y por su intermedio a quien corresponda, a los efectos de proceder a la devolución del siguiente expediente, debido a que {{ motivo_devolucion }}:",
+            size=11.0,
+            align=WD_ALIGN_PARAGRAPH.JUSTIFY,
+            space_after_pt=6,
+            line_spacing=1.2,
+        )
+        _add_linea_simple(
+            doc,
+            "* **Expediente N° {{ numero_expediente }}** — Adjudicatario/a: **{{ beneficiarios_texto }}** ({{ detalle_vivienda_nota }}, localidad de {{ localidad_inmueble }}).",
+            size=11.0,
+            align=WD_ALIGN_PARAGRAPH.JUSTIFY,
+            space_after_pt=8,
+            line_spacing=1.2,
+        )
+        _add_linea_simple(
+            doc,
+            "Se deja constancia que se dio cumplimiento a los recaudos establecidos en el Reglamento de Escribanos del IN.VI.CO.",
+            size=10.5,
+            align=WD_ALIGN_PARAGRAPH.JUSTIFY,
+            space_after_pt=8,
+        )
+        _add_linea_simple(doc, "Sin otro particular, saluda a Ud. muy atentamente.", size=11.0, space_after_pt=26 if copia == 0 else 18)
+        _add_linea_simple(doc, "_______________________________________", size=10.5, align=WD_ALIGN_PARAGRAPH.RIGHT, space_after_pt=1)
+        _add_linea_simple(doc, "Escribana {{ escribana_nombre }} — Reg. N° {{ registro_numero }}", size=10.0, align=WD_ALIGN_PARAGRAPH.RIGHT, space_after_pt=26 if copia == 0 else 0)
+        if copia == 0:
+            _add_linea_simple(doc, "- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -", size=9.0, align=WD_ALIGN_PARAGRAPH.CENTER, space_after_pt=18)
+
+    out = TEMPLATES_DIR / "nota_invico_devolucion.docx"
+    doc.save(out)
+    return out
+
+
+# 20. NOTA A IN.VI.CO. — ENTREGA DE TÍTULO INSCRIPTO EN RPI (DUPLICADA EN 1 HOJA A4)
+def construir_nota_invico_entrega_titulo() -> Path:
+    doc = Document()
+    _configurar_pagina(doc, w_cm=21.0, h_cm=29.7, t_cm=2.00, b_cm=1.00, l_cm=3.00, r_cm=1.50)
+    if doc.paragraphs:
+        p0 = doc.paragraphs[0]
+        p0._element.getparent().remove(p0._element)
+
+    for copia in range(2):
+        _add_linea_simple(doc, "Corrientes Capital, {{ fecha_nota_larga }}.", size=11.0, align=WD_ALIGN_PARAGRAPH.RIGHT, space_after_pt=6)
+        _add_linea_simple(doc, "**Al Sr. Interventor del IN.VI.CO.**", size=11.0, space_after_pt=1)
+        _add_linea_simple(doc, "**{{ interventor_tratamiento }} {{ interventor_nombre }}**", size=11.0, space_after_pt=1)
+        _add_linea_simple(doc, "S----------------/-----------------D:", size=11.0, space_after_pt=8)
+        _add_linea_simple(
+            doc,
+            "La que suscribe Escribana Pública Nacional, **{{ escribana_nombre }}**, de la localidad de {{ ciudad_defecto }}, tiene el agrado de dirigirse a Ud. y por su intermedio a quien corresponda, a los efectos de entregar el testimonio de la **Escritura N° {{ numero_escritura }}** de fecha **{{ fecha_escritura_corta }}** de **{{ tipo_acto_titulo }}** otorgada por el IN.VI.CO. a favor de **{{ beneficiarios_texto }}** ({{ localidad_inmueble }}), con su respectiva inscripción en el Registro de la Propiedad Inmueble.",
+            size=11.0,
+            align=WD_ALIGN_PARAGRAPH.JUSTIFY,
+            space_after_pt=10,
+            line_spacing=1.25,
+        )
+        _add_linea_simple(doc, "Sin otro particular, saluda a Ud. muy atentamente.", size=11.0, space_after_pt=28 if copia == 0 else 18)
+        _add_linea_simple(doc, "_______________________________________", size=10.5, align=WD_ALIGN_PARAGRAPH.RIGHT, space_after_pt=1)
+        _add_linea_simple(doc, "Escribana {{ escribana_nombre }} — Reg. N° {{ registro_numero }}", size=10.0, align=WD_ALIGN_PARAGRAPH.RIGHT, space_after_pt=28 if copia == 0 else 0)
+        if copia == 0:
+            _add_linea_simple(doc, "- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -", size=9.0, align=WD_ALIGN_PARAGRAPH.CENTER, space_after_pt=20)
+
+    out = TEMPLATES_DIR / "nota_invico_entrega_titulo.docx"
+    doc.save(out)
+    return out
+
+
+# 21. NOTAS DE COBRO A IN.VI.CO. (Pág. 1 Adjudicatario + Pág. 2 Escribana con CBU)
+def construir_nota_invico_cobro() -> Path:
+    doc = Document()
+    _configurar_pagina(doc, w_cm=21.59, h_cm=35.57, t_cm=2.00, b_cm=1.00, l_cm=3.80, r_cm=1.80)
+    if doc.paragraphs:
+        p0 = doc.paragraphs[0]
+        p0._element.getparent().remove(p0._element)
+
+    # Página 1: Nota del Adjudicatario
+    _add_linea_simple(doc, "Corrientes Capital, {{ fecha_nota_larga }}.", size=12.0, align=WD_ALIGN_PARAGRAPH.RIGHT, space_after_pt=12)
+    _add_linea_simple(doc, "**Al Sr. Interventor del IN.VI.CO.**", size=12.0, space_after_pt=2)
+    _add_linea_simple(doc, "**{{ interventor_tratamiento }} {{ interventor_nombre }}**", size=12.0, space_after_pt=2)
+    _add_linea_simple(doc, "S----------------/-----------------D:", size=12.0, space_after_pt=14)
+    _add_linea_simple(
+        doc,
+        "{{ encabezado_adjudicatario }} **{{ beneficiarios_con_dni }}**, {{ adjudicatario_rol }} de la vivienda identificada como {{ detalle_vivienda_nota }} de la localidad de {{ localidad_inmueble }}, Departamento de {{ departamento_inmueble }}, Provincia de Corrientes.",
+        size=12.0,
+        align=WD_ALIGN_PARAGRAPH.JUSTIFY,
+        space_after_pt=12,
+        line_spacing=1.35,
+    )
+    _add_linea_simple(
+        doc,
+        "Se dirige a Ud. a fin de solicitarle tenga a bien ordenar el pago de gastos y honorarios de la escritura de mi vivienda a la Escribana **{{ escribana_nombre }}** de la localidad de {{ ciudad_defecto }}.",
+        size=12.0,
+        align=WD_ALIGN_PARAGRAPH.JUSTIFY,
+        space_after_pt=16,
+        line_spacing=1.35,
+    )
+    _add_linea_simple(doc, "Sin otro particular, lo saludo atentamente.", size=12.0, space_after_pt=48)
+    _add_linea_simple(doc, "_______________________________________", size=11.5, align=WD_ALIGN_PARAGRAPH.CENTER, space_after_pt=2)
+    _add_linea_simple(doc, "Firma del/la Adjudicatario/a", size=11.0, align=WD_ALIGN_PARAGRAPH.CENTER, space_after_pt=48)
+    _add_linea_simple(doc, "_______________________________________", size=11.5, align=WD_ALIGN_PARAGRAPH.CENTER, space_after_pt=2)
+    _add_linea_simple(doc, "Firma y sello de la Escribana", size=11.0, align=WD_ALIGN_PARAGRAPH.CENTER, space_after_pt=0)
+
+    # Salto a Página 2: Nota de la Escribana con CUIT y CBU
+    doc.add_page_break()
+
+    _add_linea_simple(doc, "Corrientes Capital, {{ fecha_nota_larga }}.", size=12.0, align=WD_ALIGN_PARAGRAPH.RIGHT, space_after_pt=12)
+    _add_linea_simple(doc, "**Al Sr. Interventor del IN.VI.CO.**", size=12.0, space_after_pt=2)
+    _add_linea_simple(doc, "**{{ interventor_tratamiento }} {{ interventor_nombre }}**", size=12.0, space_after_pt=2)
+    _add_linea_simple(doc, "S----------------/-----------------D:", size=12.0, space_after_pt=14)
+    _add_linea_simple(
+        doc,
+        "La que suscribe Escribana **{{ escribana_nombre }}**, CUIT **{{ escribana_cuit }}**, CBU: **{{ escribana_cbu }}**, se dirige a Ud. a fin de solicitar tenga a bien ordenar el pago de los gastos y honorarios de la escritura cuyo testimonio se acompaña, perteneciente a: **{{ beneficiarios_con_dni }}** (Expediente N° {{ numero_expediente }} — Escritura N° {{ numero_escritura }}).",
+        size=12.0,
+        align=WD_ALIGN_PARAGRAPH.JUSTIFY,
+        space_after_pt=12,
+        line_spacing=1.35,
+    )
+    _add_linea_simple(
+        doc,
+        "Adjunto nota suscripta por el/la adjudicatario/a, comprobante de gastos y comprobante del CBU a los efectos de efectuar la transferencia bancaria.-",
+        size=12.0,
+        align=WD_ALIGN_PARAGRAPH.JUSTIFY,
+        space_after_pt=16,
+        line_spacing=1.35,
+    )
+    _add_linea_simple(doc, "Sin otro particular, lo saludo atentamente.", size=12.0, space_after_pt=48)
+    _add_linea_simple(doc, "_______________________________________", size=11.5, align=WD_ALIGN_PARAGRAPH.RIGHT, space_after_pt=2)
+    _add_linea_simple(doc, "**Escribana {{ escribana_nombre }}**", size=11.5, align=WD_ALIGN_PARAGRAPH.RIGHT, space_after_pt=2)
+    _add_linea_simple(doc, "{{ escribana_caracter }}", size=11.0, align=WD_ALIGN_PARAGRAPH.RIGHT, space_after_pt=0)
+
+    out = TEMPLATES_DIR / "nota_invico_cobro.docx"
+    doc.save(out)
+    return out
+
+
+# 22. ÍNDICE DE PROTOCOLO (A4 APAISADA, ORDENADO ALFABÉTICAMENTE POR OTORGANTE)
+def construir_indice_protocolo() -> Path:
+    doc = Document()
+    sec = doc.sections[0]
+    sec.orientation = WD_ORIENT.LANDSCAPE
+    _configurar_pagina(doc, w_cm=29.7, h_cm=21.0, t_cm=4.0, b_cm=1.5, l_cm=1.5, r_cm=1.5)
+    if doc.paragraphs:
+        p0 = doc.paragraphs[0]
+        p0._element.getparent().remove(p0._element)
+
+    p_tit = doc.add_paragraph()
+    p_tit.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p_tit.paragraph_format.space_after = Pt(12)
+    r_tit = p_tit.add_run("INDICE PROTOCOLO {{ anio }}")
+    r_tit.font.name = "Times New Roman"
+    r_tit.font.size = Pt(20)
+    r_tit.bold = True
+
+    tabla = doc.add_table(rows=4, cols=6)
+    tabla.style = "Table Grid"
+    tabla.alignment = WD_TABLE_ALIGNMENT.CENTER
+
+    # Ancho útil apaisado: 29.7 - 1.5 - 1.5 = 26.7 cm
+    anchos = [5.8, 5.8, 8.1, 2.4, 2.2, 2.4]
+    encabezados = ["OTORGANTE", "A FAVOR DE", "OBJETO", "FECHA", "ESC. Nº", "FOLIO"]
+    for idx, (tit, w) in enumerate(zip(encabezados, anchos)):
+        c = tabla.rows[0].cells[idx]
+        _set_cell_width(c, w)
+        p = c.paragraphs[0]
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        r = p.add_run(tit)
+        r.font.name = "Times New Roman"
+        r.font.size = Pt(10.5)
+        r.bold = True
+
+    tabla.rows[1].cells[0].paragraphs[0].add_run("{%tr for fila in filas %}")
+
+    valores = [
+        "{{ fila.otorgante }}",
+        "{{ fila.a_favor_de }}",
+        "{{ fila.objeto }}",
+        "{{ fila.fecha }}",
+        "{{ fila.numero_escritura }}",
+        "{{ fila.folio }}",
+    ]
+    for idx, (val, w) in enumerate(zip(valores, anchos)):
+        c = tabla.rows[2].cells[idx]
+        _set_cell_width(c, w)
+        p = c.paragraphs[0]
+        if idx >= 3:
+            p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        r = p.add_run(val)
+        r.font.name = "Times New Roman"
+        r.font.size = Pt(10)
+
+    tabla.rows[3].cells[0].paragraphs[0].add_run("{%tr endfor %}")
+
+    out = TEMPLATES_DIR / "indice_protocolo.docx"
+    doc.save(out)
+    return out
+
+
 def construir_todas() -> List[Path]:
     return [
         construir_certificacion(solo_cuerpo=False),
@@ -989,6 +1560,17 @@ def construir_todas() -> List[Path]:
         construir_arrendamiento_rural(),
         construir_autorizacion_menor(),
         construir_indice_libro(),
+        # Fase 2 — Protocolo e IN.VI.CO.
+        construir_escritura_protocolo(),
+        construir_certificado_catastro(),
+        construir_certificado_rpi(),
+        construir_concuerda_testimonio(),
+        construir_minuta_rpi(),
+        construir_nota_invico_firma(),
+        construir_nota_invico_devolucion(),
+        construir_nota_invico_entrega_titulo(),
+        construir_nota_invico_cobro(),
+        construir_indice_protocolo(),
     ]
 
 

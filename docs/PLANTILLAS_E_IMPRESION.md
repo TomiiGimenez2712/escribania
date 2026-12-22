@@ -23,6 +23,16 @@ Todas las plantillas viven en `backend/templates/` y se generan de forma reprodu
 | `arrendamiento_rural.docx` | A4 (21 × 29,7 cm) | 2,5 / 2,5 / 3,0 / 1,8 cm (simétricos) | 1,35 | Arrendamiento Rural Ley 13.246 (hortícola, ganadero o mixto + cláusulas extra) |
 | `autorizacion_menor.docx` | A4 (21 × 29,7 cm) | 2,5 / 2,5 / 3,0 / 1,8 cm (simétricos) | 1,45 | Autorización parental Art. 645 CCCN |
 | `indice_libro.docx` | A4 (21 × 29,7 cm) | 2,0 / 2,0 / 2,0 / 1,5 cm | Simple | Índice automático del Libro de Certificaciones |
+| `escritura_protocolo.docx` | A4 (21 × 29,7 cm) | 3,50 / 0,60 / 4,40 / 2,00 cm (simétricos) | 2,4 (25 líneas/carilla) | Escritura Matriz de Protocolo (IN.VI.CO. y particulares) |
+| `certificado_catastro.docx` | Carta (21,59 × 27,94 cm) | 3,5 / 2,5 / 3,3 / 2,3 cm | 1,35 | Pedido de Certificado Valuatorio a Catastro |
+| `certificado_rpi.docx` | Oficio (21,59 × 35,57 cm) | 3,0 / 2,0 / 3,0 / 1,8 cm | 1,35 | Pedido de Certificado de Dominio e Inhibiciones al RPI |
+| `concuerda_testimonio.docx` | Oficio (21,59 × 33,02 cm) | 3,75 / 1,90 / 1,90 / 1,90 cm | Tabla fija 9 renglones (0,95 cm) | Foja preimpresa de Concuerda / Testimonio |
+| `minuta_rpi.docx` | A4 (21 × 29,7 cm) | 3,5 / 2,0 / 2,6 / 1,2 cm | 1,15 | Minutas para RPI (CV, Hipoteca 1er Grado, Cancelación, Donación) |
+| `nota_invico_firma.docx` | A4 (21 × 29,7 cm) | 1,3 / 1,0 / 1,7 / 1,3 cm | 1,20 | Nota duplicada a IN.VI.CO. para firma del Interventor |
+| `nota_invico_devolucion.docx` | A4 (21 × 29,7 cm) | 1,7 / 1,0 / 2,4 / 1,3 cm | 1,20 | Nota duplicada de devolución de expediente a IN.VI.CO. |
+| `nota_invico_entrega_titulo.docx` | A4 (21 × 29,7 cm) | 2,0 / 1,0 / 3,0 / 1,5 cm | 1,25 | Nota duplicada de entrega de testimonio inscripto a IN.VI.CO. |
+| `nota_invico_cobro.docx` | Oficio (21,59 × 35,57 cm) | 2,0 / 1,0 / 3,8 / 1,8 cm | 1,35 | Notas de cobro IN.VI.CO. (Pág. 1 Adjudicatario + Pág. 2 Escribana con CBU) |
+| `indice_protocolo.docx` | A4 Apaisada (29,7 × 21 cm) | 4,0 / 1,5 / 1,5 / 1,5 cm | Simple | Índice automático de Protocolo ordenado alfabéticamente |
 
 > [!NOTE]
 > - **Márgenes simétricos (`MirrorMargins`)**: activados en Certificación (Hoja Verde), Libro de Requerimientos y todos los contratos/autorizaciones para que el margen interior/exterior se espeje automáticamente al imprimir a doble faz.

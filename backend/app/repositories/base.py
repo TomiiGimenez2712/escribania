@@ -13,6 +13,7 @@ from typing import Dict, List, Optional
 from backend.app.models.schemas import (
     Acta,
     ConfiguracionSistema,
+    ExpedienteEscritura,
     FotocopiaRegistro,
     Inmueble,
     Persona,
@@ -97,6 +98,28 @@ class RepositorioNotarial(ABC):
 
     @abstractmethod
     def guardar_fotocopia(self, reg: FotocopiaRegistro) -> FotocopiaRegistro: ...
+
+    # Escrituras / Protocolo (Fase 2)
+    @abstractmethod
+    def listar_escrituras(
+        self,
+        anio: Optional[int] = None,
+        tipo: Optional[str] = None,
+        estado: Optional[str] = None,
+        buscar: Optional[str] = None,
+    ) -> List[ExpedienteEscritura]: ...
+
+    @abstractmethod
+    def obtener_escritura(self, escritura_id: str) -> Optional[ExpedienteEscritura]: ...
+
+    @abstractmethod
+    def guardar_escritura(self, exp: ExpedienteEscritura) -> ExpedienteEscritura: ...
+
+    @abstractmethod
+    def eliminar_escritura(self, escritura_id: str) -> bool: ...
+
+    @abstractmethod
+    def sugerir_proximo_correlativo_protocolo(self, anio: Optional[int] = None) -> Dict[str, object]: ...
 
     # Estado sincronización Drive
     @abstractmethod

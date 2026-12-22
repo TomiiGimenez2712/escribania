@@ -10,6 +10,7 @@ import {
   Home,
   Moon,
   RefreshCw,
+  ScrollText,
   Settings,
   Sun,
   Users,
@@ -21,6 +22,7 @@ export type Seccion =
   | 'nueva_acta'
   | 'fotocopias'
   | 'historial'
+  | 'escrituras'
   | 'personas'
   | 'inmuebles'
   | 'configuracion'
@@ -40,6 +42,7 @@ const ITEMS_MENU: { id: Seccion; titulo: string; subtitulo: string; icono: React
   { id: 'nueva_acta', titulo: 'Nueva Acta', subtitulo: '08, Contratos, Cartillas', icono: FilePlus2 },
   { id: 'fotocopias', titulo: 'Fotocopias', subtitulo: 'Certificación rápida', icono: Copy },
   { id: 'historial', titulo: 'Historial e Índice', subtitulo: 'Actas del Libro', icono: BookOpen },
+  { id: 'escrituras', titulo: 'Escrituras / INVICO', subtitulo: 'Protocolo y Expedientes', icono: ScrollText },
   { id: 'personas', titulo: 'Clientes', subtitulo: 'Agenda de personas', icono: Users },
   { id: 'inmuebles', titulo: 'Inmuebles', subtitulo: 'Agenda de inmuebles', icono: Building2 },
   { id: 'configuracion', titulo: 'Configuración', subtitulo: 'Libro, Drive e Impresión', icono: Settings },
@@ -171,7 +174,7 @@ export const Layout: React.FC<LayoutProps> = ({
             </div>
             <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
               {sync
-                ? `${sync.cantidad_actas} actas · ${sync.cantidad_personas} clientes · ${sync.cantidad_inmuebles} inmuebles`
+                ? `${sync.cantidad_actas} actas · ${sync.cantidad_escrituras ?? 0} escrituras · ${sync.cantidad_personas} clientes`
                 : 'Conectando carpeta compartida...'}
             </p>
             <div className="mt-3 flex gap-2">

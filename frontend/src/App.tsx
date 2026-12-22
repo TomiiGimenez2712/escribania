@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react'
 import { api } from './api/client'
 import { Layout, type Seccion } from './components/Layout'
 import { Configuracion } from './pages/Configuracion'
+import { Escrituras } from './pages/Escrituras'
 import { Fotocopias } from './pages/Fotocopias'
 import { HistorialActas } from './pages/HistorialActas'
 import { Inicio } from './pages/Inicio'
@@ -11,8 +12,10 @@ import { Personas } from './pages/Personas'
 import type {
   Acta,
   ConfiguracionSistema,
+  CorrelativoProtocoloSugerido,
   CorrelativoSugerido,
   EstadoSincronizacion,
+  ExpedienteEscritura,
   FotocopiaRegistro,
   Inmueble,
   Persona,
@@ -28,30 +31,36 @@ export default function App() {
   const [config, setConfig] = useState<ConfiguracionSistema | null>(null)
   const [sync, setSync] = useState<EstadoSincronizacion | null>(null)
   const [correlativo, setCorrelativo] = useState<CorrelativoSugerido | null>(null)
+  const [correlativoProtocolo, setCorrelativoProtocolo] = useState<CorrelativoProtocoloSugerido | null>(null)
   const [personas, setPersonas] = useState<Persona[]>([])
   const [inmuebles, setInmuebles] = useState<Inmueble[]>([])
   const [actas, setActas] = useState<Acta[]>([])
+  const [escrituras, setEscrituras] = useState<ExpedienteEscritura[]>([])
   const [fotocopias, setFotocopias] = useState<FotocopiaRegistro[]>([])
   const [actualizando, setActualizando] = useState(false)
 
   const cargarTodo = useCallback(async () => {
     setActualizando(true)
     try {
-      const [cfg, st, corr, per, inm, act, fot] = await Promise.all([
+      const [cfg, st, corr, corrProto, per, inm, act, esc, fot] = await Promise.all([
         api.obtenerConfig(),
         api.estadoSync(),
         api.sugerirCorrelativo(),
+        api.sugerirCorrelativoProtocolo(),
         api.listarPersonas(),
         api.listarInmuebles(),
         api.listarActas(),
+        api.listarEscrituras(),
         api.listarFotocopias(),
       ])
       setConfig(cfg)
       setSync(st)
       setCorrelativo(corr)
+      setCorrelativoProtocolo(corrProto)
       setPersonas(per)
       setInmuebles(inm)
       setActas(act)
+      setEscrituras(esc)
       setFotocopias(fot)
     } catch (err) {
       console.error('Error al cargar datos:', err)
@@ -106,6 +115,7 @@ export default function App() {
         <Inicio
           correlativo={correlativo}
           ultimasActas={actas}
+          escrituras={escrituras}
           onIniciarTramite={iniciarTramite}
           onIrASeccion={setSeccion}
           onEditarActa={editarActa}
@@ -140,6 +150,17 @@ export default function App() {
           config={config}
           onRefrescar={cargarTodo}
           onEditarActa={editarActa}
+        />
+      )}
+
+      {seccion === 'escrituras' && (
+        <Escrituras
+          expedientes={escrituras}
+          config={config}
+          correlativoProtocolo={correlativoProtocolo}
+          personas={personas}
+          inmuebles={inmuebles}
+          onRefrescar={cargarTodo}
         />
       )}
 

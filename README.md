@@ -29,6 +29,22 @@ Sistema local, moderno y fácil de usar para agilizar el trabajo diario de la es
    - Corrigió errores heredados de plantillas viejas (como `"Sana Lucía"` -> `"Santa Lucía"`, `"uno por ciento (2%)"`, géneros cruzados y fechas de vencimiento mal calculadas).
    - Autocalcula **CUIL** desde DNI + sexo, pasa números/fechas/montos a letras, concuerda automáticamente el género (`nacido/a`, `EL/LA COMODATARIO/A`, `comprendido/a`), redacta `de nacionalidad argentina/boliviana/...` sin duplicar localidad/provincia cuando ya figura en el domicilio, y permite leer el **código de barras PDF417 del DNI argentino**.
 
+## Qué resuelve (Fase 2 — Protocolo, Escrituras y Expedientes IN.VI.CO.)
+
+1. **Un solo expediente -> todo el paquete sincronizado de Word (6 a 10 archivos)**:
+   - **IN.VI.CO. Compraventa Simple**: Pedido a Catastro + Pedido al RPI + Escritura Matriz (25 líneas/carilla con márgenes simétricos) + Concuerda + Minuta Dominio CV + Nota Firma (duplicada) + Nota Entrega Título (duplicada) + Notas Cobro Honorarios (Adjudicatario + Escribana con CBU) + Nota Devolución opcional.
+   - **IN.VI.CO. Compraventa con Hipoteca**: paquete doble automático con **2 Concuerdas** (Compraventa + Hipoteca) y **2 Minutas RPI** (Dominio CV + Hipoteca en 1er Grado) + inhibiciones de compradores en el pedido al RPI.
+   - **IN.VI.CO. Cancelación de Hipoteca**: Escritura Matriz + Concuerda + Minuta Cancelación + Notas a IN.VI.CO. con concordancia de género automática.
+   - **Escrituras particulares**: **Donación Simple / con Reserva de Usufructo** (incluye Asentimiento Conyugal Art. 470 CCCN, Catastro, RPI y Minuta), **Cesión de Derechos Posesorios / Hereditarios** (gratuita u onerosa, Art. 1901 CCCN) y **Poderes Generales / Especiales** para asuntos judiciales y administrativos.
+2. **Tablero de seguimiento y alertas automáticas**:
+   - Estados visuales por expediente (*Falta Adrema/Resolución* -> *Certificados Pedidos* -> *Lista para Firma* -> *Firmada / En RPI* -> *Inscripta / Terminada* -> *Devuelta a IN.VI.CO.*) con cambio rápido en 1 clic.
+   - **Checklist anti-olvidos** (Antecedente de Dominio, Adrema, Matrícula RPI) y **alertas en vivo de vencimiento de Certificados RPI**.
+3. **Asistente de Medidas y Superficie en Letras + Índice de Protocolo alfabético**:
+   - Convierte frente, fondo, contrafrente y m² a redacción notarial exacta en 1 clic.
+   - Genera automáticamente el **Índice de Protocolo** en hoja A4 apaisada, ordenado alfabéticamente por Otorgante.
+4. **Configuración Global institucional**:
+   - Un único panel en **Configuración** para actualizar Interventor de IN.VI.CO., Decreto, CUIT, Directora de Catastro, Gestores autorizados y CUIT/CBU de la escribana para todas las plantillas.
+
 ---
 
 ## Instalación rápida (en cada PC)

@@ -9,15 +9,17 @@ import {
   FileText,
   ExternalLink,
   BookOpen,
+  ScrollText,
   Sprout,
 } from 'lucide-react'
-import type { Acta, CorrelativoSugerido, TipoActa } from '../types'
+import type { Acta, CorrelativoSugerido, ExpedienteEscritura, TipoActa } from '../types'
 import type { Seccion } from '../components/Layout'
 import { api } from '../api/client'
 
 interface InicioProps {
   correlativo: CorrelativoSugerido | null
   ultimasActas: Acta[]
+  escrituras: ExpedienteEscritura[]
   onIniciarTramite: (tipo: TipoActa) => void
   onIrASeccion: (s: Seccion) => void
   onEditarActa: (acta: Acta) => void
@@ -74,6 +76,13 @@ const ACCESOS: {
     color: 'from-teal-600 to-teal-700',
   },
   {
+    seccion: 'escrituras',
+    titulo: 'Escrituras / IN.VI.CO.',
+    descripcion: 'Tablero protocolar: Catastro, RPI, Escritura 25 líneas, Concuerda, Minuta, Notas e Índice.',
+    icono: ScrollText,
+    color: 'from-violet-600 to-purple-700',
+  },
+  {
     tipo: 'autorizacion',
     titulo: 'Autorización / Otro',
     descripcion: 'Autorizaciones de manejo, viaje, boletos u otros documentos.',
@@ -85,10 +94,14 @@ const ACCESOS: {
 export const Inicio: React.FC<InicioProps> = ({
   correlativo,
   ultimasActas,
+  escrituras,
   onIniciarTramite,
   onIrASeccion,
   onEditarActa,
 }) => {
+  const escriturasEnCurso = escrituras.filter(
+    (e) => e.estado !== 'inscripta_terminada' && e.estado !== 'devuelta_invico',
+  )
   const abrirWord = async (ruta: string) => {
     try {
       await api.abrirEnWord(ruta)
@@ -154,6 +167,27 @@ export const Inicio: React.FC<InicioProps> = ({
           )
         })}
       </div>
+
+      {/* Resumen rápido de Protocolo / IN.VI.CO. si hay expedientes en curso */}
+      {escriturasEnCurso.length > 0 && (
+        <div className="rounded-2xl border border-violet-200 bg-violet-50/70 p-4 dark:border-violet-800 dark:bg-violet-950/30">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <ScrollText className="h-5 w-5 text-violet-700 dark:text-violet-300" />
+              <div className="text-sm font-bold text-violet-950 dark:text-violet-200">
+                Tenés {escriturasEnCurso.length} expediente{escriturasEnCurso.length === 1 ? '' : 's'} de Protocolo / IN.VI.CO. en curso
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => onIrASeccion('escrituras')}
+              className="text-sm font-bold text-violet-700 hover:underline dark:text-violet-300"
+            >
+              Abrir Tablero de Escrituras →
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Últimas actas generadas */}
       <div className="tarjeta">

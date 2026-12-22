@@ -73,3 +73,18 @@ Ya no hace falta armar el Índice del Libro a mano:
 1. Entrá a **Historial e Índice** en el menú de la izquierda.
 2. Tocá el botón verde **“Abrir Índice del Libro VIII en Word”** (o **“Ir al Índice”** para abrir directamente su carpeta en Windows).
 3. Se abre en Word la tabla completa y ordenada por número de acta, lista para imprimir.
+
+---
+
+## 6. Módulo de Escrituras, Protocolo e IN.VI.CO. (Fase 2)
+
+En el menú lateral entrá a **Escrituras / INVICO** (o desde el botón violeta en **Inicio**):
+
+1. **Tablero de seguimiento**: ves de un vistazo cuántos expedientes están en cada etapa (*Falta Adrema/Resolución*, *Certificados Pedidos*, *Lista para Firma*, *Firmada / En RPI*, *Inscripta / Terminada* o *Devuelta a IN.VI.CO.*). Podés cambiar el estado de cualquier expediente en 1 clic sin volver a abrir el formulario.
+2. **Un solo formulario -> todos los Word sincronizados**:
+   - Al arrancar un trámite, podés tildar solo **Pedido Catastro** y **Pedido RPI**.
+   - Cuando llegan los certificados, entrás a **Editar expediente**, cargás N° de Certificado RPI, Valuación Fiscal y N° de Escritura, y tildás **Escritura Matriz**, **Concuerda**, **Minuta RPI** y las **Notas a IN.VI.CO.** (en Compraventa con Hipoteca te genera automáticamente las **2 Concuerdas** y las **2 Minutas**: Dominio + Hipoteca).
+   - También tenés el botón **“Pasar medidas y superficie a letras”** para convertir metros y m² automáticamente sin errores.
+3. **Alertas anti-olvidos**: el sistema te avisa si falta el **Antecedente de Dominio**, el **Adrema**, la **Matrícula RPI** o si un **Certificado RPI** está por vencer o ya superó los 30 días.
+4. **Índice de Protocolo automático**: con el botón **“Abrir Índice Protocolo”** se abre en Word la tabla en hoja A4 apaisada ya ordenada alfabéticamente por otorgante.
+5. **Cambio de Interventor, Decreto o Gestora**: si cambia alguna autoridad del IN.VI.CO. o Catastro, actualizalo una sola vez desde **Configuración → Protocolo, IN.VI.CO. y Catastro** y se actualiza en todos los documentos futuros.

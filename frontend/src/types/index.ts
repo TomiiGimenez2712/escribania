@@ -19,6 +19,23 @@ export type VarianteF08 =
 export type ModeloComodato = 'estandar' | 'la_unica'
 export type ModoImpresionLibro = 'una_pasada' | 'dos_pasadas' | 'ambos'
 
+export type TipoEscritura =
+  | 'invico_cv_simple'
+  | 'invico_cv_hipoteca'
+  | 'invico_cancelacion_hipoteca'
+  | 'donacion_simple'
+  | 'cesion_derechos'
+  | 'poder_general'
+  | 'poder_especial'
+
+export type EstadoExpediente =
+  | 'pendiente_docs'
+  | 'certificados_pedidos'
+  | 'lista_para_firma'
+  | 'firmada_en_rpi'
+  | 'inscripta_terminada'
+  | 'devuelta_invico'
+
 export interface PersonaBase {
   apellido: string
   nombre: string
@@ -255,6 +272,26 @@ export interface ConfiguracionSistema {
   anio_policia_actual: number
   modo_impresion_libro: ModoImpresionLibro
   carpeta_datos_drive: string
+  // Configuración Global Protocolar / IN.VI.CO. / Catastro (Fase 2)
+  escribana_dni: string
+  escribana_cuit: string
+  escribana_cbu: string
+  anio_protocolo_actual: number
+  proximo_numero_escritura: number
+  invico_interventor_nombre: string
+  invico_interventor_tratamiento: string
+  invico_interventor_dni: string
+  invico_interventor_fecha_nac: string
+  invico_interventor_estado_civil: string
+  invico_decreto_numero: string
+  invico_decreto_fecha: string
+  invico_cuit: string
+  invico_domicilio: string
+  invico_escritura_personeria_num: string
+  catastro_director: string
+  catastro_zona_defecto: string
+  catastro_gestora_texto: string
+  rpi_destinatario: string
 }
 
 export interface EstadoSincronizacion {
@@ -265,6 +302,7 @@ export interface EstadoSincronizacion {
   cantidad_personas: number
   cantidad_inmuebles: number
   cantidad_actas: number
+  cantidad_escrituras?: number
 }
 
 export interface CorrelativoSugerido {
@@ -272,4 +310,149 @@ export interface CorrelativoSugerido {
   proximo_numero_acta: number
   folio_actuacion_sugerido: string
   total_actas_en_libro: number
+}
+
+// --- FASE 2: PROTOCOLO Y EXPEDIENTES IN.VI.CO. ---
+
+export interface DatosInmuebleProtocolar {
+  inmueble_id?: string | null
+  localidad: string
+  departamento: string
+  provincia: string
+  barrio?: string | null
+  manzana?: string | null
+  casa_numero?: string | null
+  lote_parcela?: string | null
+  plano_mensura?: string | null
+  agrimensor?: string | null
+  fecha_inscripcion_catastro?: string | null
+  frente_m?: number | null
+  fondo_m?: number | null
+  contrafrente_m?: number | null
+  contrafondo_m?: number | null
+  calle_frente?: string | null
+  medidas_texto?: string | null
+  superficie_m2?: number | null
+  superficie_texto?: string | null
+  lindero_norte?: string | null
+  lindero_sur?: string | null
+  lindero_este?: string | null
+  lindero_oeste?: string | null
+  linderos_texto?: string | null
+  matricula_rpi?: string | null
+  departamento_rpi?: string | null
+  anio_inscripcion_rpi?: string | null
+  en_mayor_extension: boolean
+  adrema?: string | null
+  nomenclatura_catastral?: string | null
+  valuacion_fiscal?: number | null
+  antecedente_dominio?: string | null
+  descripcion_ubicacion_custom?: string | null
+}
+
+export interface DatosInvico {
+  numero_expediente: string
+  cantidad_fojas_expediente?: number | null
+  numero_resolucion?: string | null
+  fecha_resolucion?: string | null
+  numero_minuta?: string | null
+  fecha_minuta?: string | null
+  precio_total?: number | null
+  mes_valores_precio?: string | null
+  plazo_anios: number
+  cantidad_cuotas: number
+  valor_cuota_actual?: number | null
+  interes_anual: number
+  interes_punitorio: number
+  escritura_antecedente_numero?: number | null
+  escritura_antecedente_fecha?: string | null
+  escritura_antecedente_escribano?: string | null
+  fecha_inscripcion_hipoteca?: string | null
+  motivo_devolucion?: string | null
+}
+
+export interface DatosCertificadosProtocolo {
+  fecha_pedido_catastro?: string | null
+  zona_catastro: string
+  fecha_pedido_rpi?: string | null
+  numero_certificado_rpi?: string | null
+  numero_certificado_rpi_2?: string | null
+  fecha_certificado_rpi?: string | null
+  escritura_agregado_certificados?: number | null
+  dias_vigencia_rpi: number
+}
+
+export interface DatosConcuerda {
+  folios_protocolo: string
+  numero_testimonio: string
+  fojas_testimonio: string
+  cantidad_fojas_testimonio: number
+  fojas_testimonio_hipoteca?: string | null
+  cantidad_fojas_testimonio_hipoteca?: number | null
+  fecha_expedicion?: string | null
+  destinatario_custom?: string | null
+}
+
+export interface DatosPoder {
+  apoderado_tratamiento: string
+  apoderado_nombre: string
+  apoderado_dni?: string | null
+  apoderado_cuit?: string | null
+  apoderado_domicilio?: string | null
+  apoderado_matricula?: string | null
+  caratula_expediente?: string | null
+  numero_expediente_judicial?: string | null
+  juzgado?: string | null
+  facultades_extra?: string | null
+}
+
+export interface DatosDonacionCesion {
+  es_gratuita: boolean
+  monto_precio?: number | null
+  con_asentimiento_conyugal: boolean
+  conyuge_asentimiento?: PersonaBase | null
+  con_reserva_usufructo: boolean
+  es_cesion_hereditaria: boolean
+  anios_posesion: number
+  clausula_extra?: string | null
+}
+
+export interface ExpedienteEscrituraCreate {
+  tipo: TipoEscritura
+  estado: EstadoExpediente
+  anio_protocolo: number
+  numero_escritura?: number | null
+  fecha_escritura?: string | null
+  otorgantes: ComparecienteActa[]
+  beneficiarios: ComparecienteActa[]
+  datos_inmueble?: DatosInmuebleProtocolar | null
+  datos_invico?: DatosInvico | null
+  datos_certificados?: DatosCertificadosProtocolo | null
+  datos_concuerda?: DatosConcuerda | null
+  datos_poder?: DatosPoder | null
+  datos_donacion_cesion?: DatosDonacionCesion | null
+  notas_internas?: string | null
+  tipos_a_generar?: string[] | null
+}
+
+export interface ExpedienteEscrituraUpdate extends ExpedienteEscrituraCreate {
+  tipos_a_regenerar?: string[] | null
+}
+
+export interface ExpedienteEscritura extends ExpedienteEscrituraCreate {
+  id: string
+  resumen_otorgante: string
+  resumen_a_favor_de: string
+  resumen_objeto: string
+  folios_resumen: string
+  archivos_generados: ArchivoGenerado[]
+  advertencias: string[]
+  creado_en: string
+  actualizado_en: string
+}
+
+export interface CorrelativoProtocoloSugerido {
+  anio_protocolo: number
+  proximo_numero_escritura: number
+  total_escrituras_anio: number
 }
