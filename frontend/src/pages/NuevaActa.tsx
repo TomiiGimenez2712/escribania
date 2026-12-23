@@ -28,13 +28,26 @@ import type {
 interface NuevaActaProps {
   tipoInicial: TipoActa
   actaEditando?: Acta | null
+  actaBaseOtraHoja?: Acta | null
   tipoArchivoInicial?: string | null
   config: ConfiguracionSistema | null
   correlativo: CorrelativoSugerido | null
+  actasExistentes?: Acta[]
   personas: Persona[]
   inmuebles: Inmueble[]
   onActaCreada: (acta: Acta) => void
+  onAgregarOtraCertificacion?: (acta: Acta) => void
+  onLimpiarActaBase?: () => void
   onCancelarEdicion?: () => void
+}
+
+function siguienteFolioDesde(folio: string): string {
+  const m = (folio || '').trim().match(/^(.*?)(\d+)$/)
+  if (!m) return folio
+  const pref = m[1]
+  const numStr = m[2]
+  const sig = String(Number(numStr) + 1).padStart(numStr.length, '0')
+  return `${pref}${sig}`
 }
 
 const TODOS_RUBROS_08 = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O']
@@ -229,12 +242,16 @@ function crearComparecientesIniciales(tipo: TipoActa, varianteF08: VarianteF08 =
 export const NuevaActa: React.FC<NuevaActaProps> = ({
   tipoInicial,
   actaEditando = null,
+  actaBaseOtraHoja = null,
   tipoArchivoInicial = null,
   config,
   correlativo,
+  actasExistentes = [],
   personas,
   inmuebles,
   onActaCreada,
+  onAgregarOtraCertificacion,
+  onLimpiarActaBase,
   onCancelarEdicion,
 }) => {
   const [tipo, setTipo] = useState<TipoActa>(tipoInicial)
@@ -245,6 +262,7 @@ export const NuevaActa: React.FC<NuevaActaProps> = ({
     correlativo?.folio_actuacion_sugerido || '“B”00418877',
   )
   const [ejemplares, setEjemplares] = useState<number>(2)
+  const [generarLibro, setGenerarLibro] = useState<boolean>(true)
   const [comparecientes, setComparecientes] = useState<ComparecienteActa[]>(() =>
     crearComparecientesIniciales(tipoInicial),
   )
@@ -352,6 +370,7 @@ export const NuevaActa: React.FC<NuevaActaProps> = ({
       setFecha(actaEditando.fecha)
       setFolioActuacion(actaEditando.folio_actuacion)
       setEjemplares(actaEditando.ejemplares)
+      setGenerarLibro(actaEditando.generar_libro !== false)
       setComparecientes(
         actaEditando.comparecientes.map((c) => ({
           ...c,
@@ -462,7 +481,75 @@ export const NuevaActa: React.FC<NuevaActaProps> = ({
       return
     }
 
+    if (actaBaseOtraHoja) {
+      setTipo(actaBaseOtraHoja.tipo)
+      setNumeroActa(actaBaseOtraHoja.numero_acta)
+      setLibro(actaBaseOtraHoja.libro)
+      setFecha(actaBaseOtraHoja.fecha)
+      setEjemplares(actaBaseOtraHoja.ejemplares)
+      setGenerarLibro(false)
+
+      // Sugerir la próxima Foja a partir de la más alta ya usada en este mismo N° de Acta
+      const mismoActa = actasExistentes.filter(
+        (a) =>
+          a.numero_acta === actaBaseOtraHoja.numero_acta &&
+          a.libro.trim().toUpperCase() === actaBaseOtraHoja.libro.trim().toUpperCase(),
+      )
+      let folioRef = actaBaseOtraHoja.folio_actuacion
+      let maxNum = -1
+      for (const a of [actaBaseOtraHoja, ...mismoActa]) {
+        const m = (a.folio_actuacion || '').trim().match(/(\d+)$/)
+        if (m) {
+          const val = Number(m[1])
+          if (val > maxNum) {
+            maxNum = val
+            folioRef = a.folio_actuacion
+          }
+        }
+      }
+      setFolioActuacion(siguienteFolioDesde(folioRef))
+
+      setComparecientes(
+        actaBaseOtraHoja.comparecientes.map((c) => ({
+          ...c,
+          persona: { ...personaVacia(), ...c.persona },
+        })),
+      )
+      setObservacionesAdicionales(actaBaseOtraHoja.observaciones_adicionales || '')
+      setActaGenerada(null)
+      setError(null)
+      setTiposARegenerar([])
+      setUltimosTiposRegenerados(null)
+
+      if (actaBaseOtraHoja.datos_otro) {
+        setTituloOtro(actaBaseOtraHoja.datos_otro.titulo_documento)
+        setDescripcionOtro(actaBaseOtraHoja.datos_otro.descripcion_objeto)
+        setCargasOtro(actaBaseOtraHoja.datos_otro.cargas_fiscales)
+        setBlancosOtro(actaBaseOtraHoja.datos_otro.contiene_blancos)
+      }
+      if (actaBaseOtraHoja.datos_contrato) {
+        setGenerarContratoDocx(false)
+        setNoEsDeAutoria(actaBaseOtraHoja.datos_contrato.no_es_de_autoria)
+        setDireccionInmueble(actaBaseOtraHoja.datos_contrato.direccion_inmueble)
+        setLocalidadInmueble(actaBaseOtraHoja.datos_contrato.localidad_inmueble || 'Santa Lucía')
+        setAdrema(actaBaseOtraHoja.datos_contrato.adrema || '')
+        setDestino(actaBaseOtraHoja.datos_contrato.destino)
+        setPlazoMeses(actaBaseOtraHoja.datos_contrato.plazo_meses)
+        setFechaInicio(actaBaseOtraHoja.datos_contrato.fecha_inicio)
+      }
+      if (actaBaseOtraHoja.datos_arrendamiento) {
+        setGenerarContratoDocx(false)
+        setNoEsDeAutoria(actaBaseOtraHoja.datos_arrendamiento.no_es_de_autoria)
+        setArrUbicacionCampo(actaBaseOtraHoja.datos_arrendamiento.ubicacion_campo)
+        setArrHectareas(actaBaseOtraHoja.datos_arrendamiento.hectareas)
+        setArrPlazoAnios(actaBaseOtraHoja.datos_arrendamiento.plazo_anios)
+        setArrFechaInicio(actaBaseOtraHoja.datos_arrendamiento.fecha_inicio)
+      }
+      return
+    }
+
     setTipo(tipoInicial)
+    setGenerarLibro(true)
     setInmuebleId('')
     setComparecientes(crearComparecientesIniciales(tipoInicial))
     setActaGenerada(null)
@@ -475,15 +562,15 @@ export const NuevaActa: React.FC<NuevaActaProps> = ({
     } else if (tipoInicial === 'locacion_vivienda' || tipoInicial === 'comodato') {
       setDestino('VIVIENDA FAMILIAR')
     }
-  }, [tipoInicial, actaEditando, tipoArchivoInicial])
+  }, [tipoInicial, actaEditando, tipoArchivoInicial, actaBaseOtraHoja])
 
   useEffect(() => {
-    if (correlativo && !actaEditando) {
+    if (correlativo && !actaEditando && !actaBaseOtraHoja) {
       setNumeroActa(correlativo.proximo_numero_acta)
       setLibro(correlativo.libro)
       setFolioActuacion(correlativo.folio_actuacion_sugerido)
     }
-  }, [correlativo, actaEditando])
+  }, [correlativo, actaEditando, actaBaseOtraHoja])
 
   const cambiarTipo = (nuevoTipo: TipoActa) => {
     setTipo(nuevoTipo)
@@ -658,12 +745,14 @@ export const NuevaActa: React.FC<NuevaActaProps> = ({
 
     agregarSiFalta('certificacion', 'Hoja de Certificación (A4) (Hoja Verde)')
     const modoLibro = config?.modo_impresion_libro || 'una_pasada'
-    if (modoLibro === 'una_pasada' || modoLibro === 'ambos') {
-      agregarSiFalta('libro_completo', 'Libro de Requerimientos (Completo)')
-    }
-    if (modoLibro === 'dos_pasadas' || modoLibro === 'ambos') {
-      agregarSiFalta('certificacion_cuerpo', 'Libro — Pasada 1: Solo Cuerpo (sin cabecera)')
-      agregarSiFalta('libro_cabecera', 'Libro — Pasada 2: Cabecera y 2da Página')
+    if (generarLibro) {
+      if (modoLibro === 'una_pasada' || modoLibro === 'ambos') {
+        agregarSiFalta('libro_completo', 'Libro de Requerimientos (Completo)')
+      }
+      if (modoLibro === 'dos_pasadas' || modoLibro === 'ambos') {
+        agregarSiFalta('certificacion_cuerpo', 'Libro — Pasada 1: Solo Cuerpo (sin cabecera)')
+        agregarSiFalta('libro_cabecera', 'Libro — Pasada 2: Cabecera y 2da Página')
+      }
     }
     if (
       (tipo === 'comodato' ||
@@ -704,7 +793,18 @@ export const NuevaActa: React.FC<NuevaActaProps> = ({
     generarConstancia,
     esMenorConAutorizacion,
     generarAutorizacionDocx,
+    generarLibro,
   ])
+
+  const actasMismoNumero = useMemo(() => {
+    const libNorm = libro.trim().toUpperCase()
+    return actasExistentes.filter(
+      (a) =>
+        a.numero_acta === Number(numeroActa) &&
+        a.libro.trim().toUpperCase() === libNorm &&
+        (!actaEditando || a.id !== actaEditando.id),
+    )
+  }, [actasExistentes, numeroActa, libro, actaEditando])
 
   const toggleTipoARegenerar = (tipoArch: string) => {
     setTiposARegenerar((prev) =>
@@ -724,6 +824,7 @@ export const NuevaActa: React.FC<NuevaActaProps> = ({
         fecha,
         folio_actuacion: folioActuacion.trim(),
         ejemplares: Number(ejemplares),
+        generar_libro: generarLibro,
         comparecientes: comparecientes.map((c) => ({
           ...c,
           persona: {
@@ -980,10 +1081,25 @@ export const NuevaActa: React.FC<NuevaActaProps> = ({
                 Volver al Historial
               </button>
             )}
+            {onAgregarOtraCertificacion && (
+              <button
+                type="button"
+                onClick={() => {
+                  const base = actaGenerada
+                  setActaGenerada(null)
+                  onAgregarOtraCertificacion(base)
+                }}
+                className="btn-primario"
+              >
+                <Plus className="h-5 w-5" />
+                Otra Hoja de Certificación (mismo Acta N° {actaGenerada.numero_acta})
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {
                 setActaGenerada(null)
+                onLimpiarActaBase?.()
                 onCancelarEdicion?.()
                 setComparecientes(crearComparecientesIniciales(tipo, varianteF08, esMenorConAutorizacion))
               }}
@@ -1019,6 +1135,11 @@ export const NuevaActa: React.FC<NuevaActaProps> = ({
   const textoBotonGuardar = (() => {
     if (enviando) return 'Guardando documentos Word...'
     if (!actaEditando) {
+      if (!generarLibro) {
+        return esTipoContrato && generaContrato
+          ? 'Generar Contrato y Hoja de Certificación (sin Libro)'
+          : 'Generar solo Hoja de Certificación en Word'
+      }
       return esTipoContrato && !generaContrato
         ? 'Generar Certificación y Libro en Word'
         : 'Generar todos los documentos en Word'
@@ -1040,17 +1161,28 @@ export const NuevaActa: React.FC<NuevaActaProps> = ({
           <h2 className="text-3xl font-extrabold text-slate-900 dark:text-white">
             {actaEditando
               ? `Editando Acta N° ${actaEditando.numero_acta} (Libro ${actaEditando.libro})`
-              : 'Nueva Acta y Documentos'}
+              : actaBaseOtraHoja
+                ? `Otra Hoja de Certificación · Acta N° ${numeroActa} (Libro ${libro})`
+                : 'Nueva Acta y Documentos'}
           </h2>
           <p className="mt-1 text-base text-slate-600 dark:text-slate-400">
             {actaEditando
               ? 'Elegí abajo qué documentos Word querés regenerar. Los que dejes desmarcados conservan tus modificaciones manuales.'
-              : 'Completá los 3 pasos. Las fechas en letras, el CUIL, los géneros y el Libro se completan solos.'}
+              : actaBaseOtraHoja
+                ? 'Se cargaron los datos base del Acta sin generar otra hoja de Libro. Revisá la nueva Foja y la descripción del documento.'
+                : 'Completá los 3 pasos. Las fechas en letras, el CUIL, los géneros y el Libro se completan solos.'}
           </p>
         </div>
-        {actaEditando && onCancelarEdicion && (
-          <button type="button" onClick={onCancelarEdicion} className="btn-secundario">
-            Cancelar edición
+        {(actaEditando || actaBaseOtraHoja) && onCancelarEdicion && (
+          <button
+            type="button"
+            onClick={() => {
+              onLimpiarActaBase?.()
+              onCancelarEdicion()
+            }}
+            className="btn-secundario"
+          >
+            {actaEditando ? 'Cancelar edición' : 'Volver al Historial'}
           </button>
         )}
       </div>
@@ -1231,6 +1363,51 @@ export const NuevaActa: React.FC<NuevaActaProps> = ({
             />
           </div>
         </div>
+
+        {/* Opción: incluir o no Hoja de Libro (para múltiples Hojas Verdes con un mismo N° de Acta) */}
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 dark:border-slate-700 dark:bg-slate-800/60">
+          <label className="flex cursor-pointer items-center gap-3 text-sm font-bold text-slate-800 dark:text-slate-100">
+            <input
+              type="checkbox"
+              checked={generarLibro}
+              onChange={(e) => setGenerarLibro(e.target.checked)}
+              className="h-5 w-5 rounded accent-notaria-600"
+            />
+            <span>
+              Generar también Hoja de Libro de Requerimientos
+              <span className="block text-xs font-normal text-slate-500 dark:text-slate-400">
+                Destildalo si hacés varias Hojas de Certificación con el mismo N° de Acta y una sola hoja de Libro.
+              </span>
+            </span>
+          </label>
+          {!generarLibro && (
+            <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-extrabold text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300">
+              Solo Hoja de Certificación (sin Libro)
+            </span>
+          )}
+        </div>
+
+        {actasMismoNumero.length > 0 && (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-sky-300 bg-sky-50 px-4 py-3 text-sm text-sky-950 dark:border-sky-700 dark:bg-sky-950/40 dark:text-sky-200">
+            <div>
+              <strong>
+                El Acta N° {numeroActa} (Libro {libro.trim().toUpperCase()}) ya tiene {actasMismoNumero.length}{' '}
+                hoja{actasMismoNumero.length === 1 ? '' : 's'} guardada{actasMismoNumero.length === 1 ? '' : 's'}.
+              </strong>{' '}
+              Cada Hoja de Certificación se guarda por separado con su N° de Foja para{' '}
+              <strong>no pisar</strong> las anteriores.
+            </div>
+            {generarLibro && (
+              <button
+                type="button"
+                onClick={() => setGenerarLibro(false)}
+                className="shrink-0 rounded-lg border border-sky-400 bg-white px-3 py-1.5 text-xs font-bold text-sky-800 hover:bg-sky-100 dark:border-sky-600 dark:bg-slate-800 dark:text-sky-200 dark:hover:bg-slate-700"
+              >
+                Destildar Libro (solo Hoja Verde)
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Paso 2: Datos específicos del trámite */}

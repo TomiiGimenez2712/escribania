@@ -4,6 +4,7 @@ import {
   Download,
   Edit3,
   ExternalLink,
+  FilePlus2,
   FileSpreadsheet,
   FileText,
   FolderOpen,
@@ -18,6 +19,7 @@ interface HistorialActasProps {
   config: ConfiguracionSistema | null
   onRefrescar: () => void
   onEditarActa: (acta: Acta, soloTipoArchivo?: string | null) => void
+  onAgregarOtraCertificacion: (acta: Acta) => void
 }
 
 export const HistorialActas: React.FC<HistorialActasProps> = ({
@@ -25,6 +27,7 @@ export const HistorialActas: React.FC<HistorialActasProps> = ({
   config,
   onRefrescar,
   onEditarActa,
+  onAgregarOtraCertificacion,
 }) => {
   const [buscar, setBuscar] = useState('')
   const [generandoIndice, setGenerandoIndice] = useState(false)
@@ -159,12 +162,26 @@ export const HistorialActas: React.FC<HistorialActasProps> = ({
                     <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-sm font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
                       Foja {a.folio_actuacion}
                     </span>
+                    {a.generar_libro === false && (
+                      <span className="rounded-lg bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300">
+                        Solo Hoja Verde (sin Libro)
+                      </span>
+                    )}
                   </div>
                   <h3 className="mt-2 text-lg font-bold text-slate-900 dark:text-white">{a.resumen_otorgantes}</h3>
                   <p className="text-sm text-slate-600 dark:text-slate-400">{a.resumen_documento}</p>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => onAgregarOtraCertificacion(a)}
+                    className="btn-secundario text-sm"
+                    title={`Generar otra Hoja de Certificación con el mismo Acta N° ${a.numero_acta} sin volver a generar el Libro`}
+                  >
+                    <FilePlus2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                    Otra Hoja (Acta {a.numero_acta})
+                  </button>
                   <button
                     type="button"
                     onClick={() => onEditarActa(a, null)}

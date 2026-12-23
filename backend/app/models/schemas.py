@@ -267,6 +267,10 @@ class ActaCreate(BaseModel):
     fecha: date
     folio_actuacion: str = Field(default="“B”004188", description="N° de foja de actuación notarial")
     ejemplares: int = Field(default=2, ge=1, le=10)
+    generar_libro: bool = Field(
+        default=True,
+        description="Si es False, genera solo la Hoja de Certificación sin generar ni sobrescribir el Libro de Requerimientos",
+    )
     comparecientes: List[ComparecienteActa] = Field(..., min_length=1)
     datos_f08: Optional[DatosFormulario08] = None
     datos_contrato: Optional[DatosContrato] = None

@@ -1388,6 +1388,117 @@ def test_guardado_automatico_inmuebles_y_deduplicacion(drive_temp: Path):
     assert campo1["linderos"] == "Al Norte con camino vecinal, al Sur con arroyo"
 
 
+def test_multiples_certificaciones_mismo_acta_sin_pisar_ni_duplicar_libro(drive_temp: Path):
+    """Múltiples Hojas de Certificación con el mismo N° de Acta y 1 sola Hoja de Libro nunca se pisan."""
+    client = TestClient(app)
+
+    base_persona = {
+        "apellido": "ZONI DELVAUX",
+        "nombre": "NESTOR FABRICIO",
+        "dni": "41842932",
+        "sexo": "M",
+        "estado_civil": "soltero",
+        "domicilio": "Calle San Luis 485",
+        "localidad": "Santa Lucía",
+        "departamento": "Lavalle",
+        "provincia": "Corrientes",
+    }
+
+    # 1. Primera hoja del Acta 127: genera Hoja de Certificación + Hoja de Libro
+    payload_1 = {
+        "tipo": "autorizacion",
+        "numero_acta": 127,
+        "libro": "VIII",
+        "fecha": "2026-12-23",
+        "folio_actuacion": "“B”00472861",
+        "ejemplares": 2,
+        "generar_libro": True,
+        "comparecientes": [{"persona": base_persona, "rol": "FIRMANTE"}],
+        "datos_otro": {
+            "titulo_documento": "Acuerdo academico ISP",
+            "descripcion_objeto": "Acuerdo específico ISP.",
+            "cargas_fiscales": "No corresponde debido a la gratuidad del acto.",
+            "contiene_blancos": False,
+        },
+    }
+    r1 = client.post("/api/actas", json=payload_1)
+    assert r1.status_code == 200, r1.text
+    a1 = r1.json()
+    assert [a["tipo_archivo"] for a in a1["archivos_generados"]] == ["certificacion", "libro_completo"]
+    cert1_rel = a1["archivos_generados"][0]["ruta_relativa"]
+    libro1_rel = a1["archivos_generados"][1]["ruta_relativa"]
+    assert "Foja_B00472861" in cert1_rel
+    libro1_bytes = (drive_temp / "documentos" / libro1_rel).read_bytes()
+
+    # 2. Segunda hoja del mismo Acta 127 (distinta Foja, generar_libro=False -> solo Hoja Verde)
+    payload_2 = {
+        **payload_1,
+        "folio_actuacion": "“B”00472863",
+        "generar_libro": False,
+        "datos_otro": {
+            "titulo_documento": "Acuerdo UBP",
+            "descripcion_objeto": "Acuerdo específico con Fundación Universidad Pascal.",
+            "cargas_fiscales": "No corresponde debido a la gratuidad del acto.",
+            "contiene_blancos": False,
+        },
+    }
+    r2 = client.post("/api/actas", json=payload_2)
+    assert r2.status_code == 200, r2.text
+    a2 = r2.json()
+    assert a2["generar_libro"] is False
+    assert [a["tipo_archivo"] for a in a2["archivos_generados"]] == ["certificacion"]
+    cert2_rel = a2["archivos_generados"][0]["ruta_relativa"]
+    assert "Foja_B00472863" in cert2_rel
+    assert cert2_rel != cert1_rel
+
+    # 3. Tercera hoja del mismo Acta 127 incluso repitiendo misma Foja -> sufijo _2 para nunca pisar
+    payload_3 = {
+        **payload_2,
+        "datos_otro": {
+            "titulo_documento": "Anexo I UBP",
+            "descripcion_objeto": "Anexo I del acuerdo UBP.",
+            "cargas_fiscales": "No corresponde debido a la gratuidad del acto.",
+            "contiene_blancos": False,
+        },
+    }
+    r3 = client.post("/api/actas", json=payload_3)
+    assert r3.status_code == 200, r3.text
+    a3 = r3.json()
+    assert [a["tipo_archivo"] for a in a3["archivos_generados"]] == ["certificacion"]
+    cert3_rel = a3["archivos_generados"][0]["ruta_relativa"]
+    assert cert3_rel not in (cert1_rel, cert2_rel)
+    assert cert3_rel.endswith("_2.docx")
+
+    # Verificar que los 3 Word de Certificación y el único Word de Libro coexisten intactos
+    p_c1 = drive_temp / "documentos" / cert1_rel
+    p_c2 = drive_temp / "documentos" / cert2_rel
+    p_c3 = drive_temp / "documentos" / cert3_rel
+    p_lib = drive_temp / "documentos" / libro1_rel
+    assert p_c1.exists() and p_c2.exists() and p_c3.exists() and p_lib.exists()
+    assert "Acuerdo específico ISP." in _leer_todo_docx(p_c1)
+    txt_c2 = _leer_todo_docx(p_c2)
+    assert "Fundación" in txt_c2 and "Universidad Pascal." in txt_c2
+    assert "Anexo I del acuerdo UBP." in _leer_todo_docx(p_c3)
+    # El Libro original del Acta 127 no fue tocado ni pisado
+    assert p_lib.read_bytes() == libro1_bytes
+
+    # 4. Editar la segunda hoja no borra ni pisa las demás
+    payload_2_edit = {
+        **payload_2,
+        "folio_actuacion": "“B”00472864",
+        "tipos_a_regenerar": ["certificacion"],
+    }
+    r2_ed = client.put(f"/api/actas/{a2['id']}", json=payload_2_edit)
+    assert r2_ed.status_code == 200, r2_ed.text
+    cert2_nueva_rel = r2_ed.json()["archivos_generados"][0]["ruta_relativa"]
+    assert "Foja_B00472864" in cert2_nueva_rel
+    assert (drive_temp / "documentos" / cert2_nueva_rel).exists()
+    assert p_c1.exists()
+    assert p_c3.exists()
+    assert p_lib.exists()
+
+
+
 
 
 

@@ -26,6 +26,12 @@ En la pantalla de **Inicio**, hacé clic en el botón grande de lo que necesitá
 ### Paso 1: Revisar número de Acta y Foja
 El sistema ya te sugiere automáticamente el **próximo número de Acta**, el **Libro (`VIII`)**, la **fecha de hoy** y el **número de Foja de Actuación**. Si necesitás cambiar alguno, podés escribirlo encima.
 
+- **¿Necesitás varias Hojas de Certificación (Hojas Verdes) con un mismo N° de Acta y una sola hoja de Libro?**
+  1. Generá normalmente la primera hoja (con **“Generar también Hoja de Libro de Requerimientos”** tildado).
+  2. Apenas termina, tocá el botón azul **“+ Otra Hoja de Certificación (mismo Acta N° ...)”** (también disponible en **Historial e Índice** en cada acta).
+  3. Se precargan automáticamente el mismo N° de Acta, Libro, fecha y firmantes, te sugiere la **próxima Foja** y **destilda la hoja de Libro** para que genere **solo la Hoja Verde**.
+  4. Cada hoja se guarda en un archivo Word separado identificado con su **N° de Foja** (y si se repitiera, agrega sufijo `_2`, `_3`), así **nunca pisa** las certificaciones ni el Libro anteriores.
+
 ### Paso 2: Completar datos del trámite
 - En **Formulario 08**: elegí quién firma (*Solo Vendedor*, *Solo Comprador*, *Ambos* o *Vendedor y Cónyuge*). Los rubros en blanco ya se tildan solos, pero podés hacer clic en cualquier letra para cambiarlos. Si también necesitás **Formulario 04** o la **Constancia de Tenencia en Trámite**, simplemente tildá la casilla.
 - En **Comodato o Locación**: si es una propiedad ya cargada (o frecuente con estrella), elegila arriba en el selector de inmuebles y se completan solos la dirección, el Adrema, los muebles y hasta el propietario. Además te muestra en verde la **fecha exacta de vencimiento**, calcula automáticamente la **retención D.G.R. del 1%** sobre el total del contrato y te deja agregar **cláusulas adicionales opcionales** (una por párrafo). Cada inmueble nuevo se guarda automáticamente en la **Agenda de Inmuebles**.

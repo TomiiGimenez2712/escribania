@@ -291,16 +291,32 @@ def obtener_acta(acta_id: str):
     return a
 
 
+def _rutas_ocupadas_otras_actas(
+    repo: DriveJsonRepository,
+    excluir_acta_id: Optional[str] = None,
+) -> set[str]:
+    """Recopila todas las rutas relativas de .docx usadas por otras actas para no pisarlas jamás."""
+    ocupadas: set[str] = set()
+    for a in repo.listar_actas():
+        if excluir_acta_id and a.id == excluir_acta_id:
+            continue
+        for arch in a.archivos_generados:
+            if arch.ruta_relativa:
+                ocupadas.add(arch.ruta_relativa.replace("\\", "/"))
+    return ocupadas
+
+
 @router.post("", response_model=Acta)
 def crear_acta(data: ActaCreate):
     repo = get_repo()
     cfg = repo.obtener_config()
     _guardar_comparecientes_en_agenda(repo, data)
     _guardar_inmueble_en_agenda(repo, data)
+    rutas_ocupadas = _rutas_ocupadas_otras_actas(repo)
 
     try:
         archivos, otorgantes, resumen_doc, advertencias = generar_documentos_acta(
-            data, cfg, repo.documentos_dir
+            data, cfg, repo.documentos_dir, rutas_ocupadas=rutas_ocupadas
         )
     except PermissionError as exc:
         nombre = Path(str(exc.filename)).name if exc.filename else "el documento Word"
@@ -352,9 +368,10 @@ def actualizar_acta(acta_id: str, data: ActaUpdate):
     _guardar_inmueble_en_agenda(repo, data)
 
     tipos_set = set(data.tipos_a_regenerar) if data.tipos_a_regenerar is not None else None
+    rutas_ocupadas = _rutas_ocupadas_otras_actas(repo, excluir_acta_id=acta_id)
     try:
         archivos_nuevos, otorgantes, resumen_doc, advertencias = generar_documentos_acta(
-            data, cfg, repo.documentos_dir, solo_tipos=tipos_set
+            data, cfg, repo.documentos_dir, solo_tipos=tipos_set, rutas_ocupadas=rutas_ocupadas
         )
     except PermissionError as exc:
         nombre = Path(str(exc.filename)).name if exc.filename else "el documento Word"
@@ -383,11 +400,16 @@ def actualizar_acta(acta_id: str, data: ActaUpdate):
         **data.model_dump(exclude={"tipos_a_regenerar"}),
     )
 
-    # Limpiar solo archivos .docx viejos cuyo tipo SÍ fue regenerado y cambió de nombre
+    # Limpiar solo archivos .docx viejos cuyo tipo SÍ fue regenerado, cambió de nombre y no pertenece a otra acta
     nuevas_rutas = {a.ruta_relativa for a in archivos_finales}
     for arch_viejo in existente.archivos_generados:
         fue_regenerado = tipos_set is None or arch_viejo.tipo_archivo in tipos_set
-        if fue_regenerado and arch_viejo.ruta_relativa not in nuevas_rutas:
+        ruta_norm = arch_viejo.ruta_relativa.replace("\\", "/")
+        if (
+            fue_regenerado
+            and arch_viejo.ruta_relativa not in nuevas_rutas
+            and ruta_norm not in rutas_ocupadas
+        ):
             p_viejo = repo.documentos_dir / arch_viejo.ruta_relativa
             if p_viejo.exists():
                 try:

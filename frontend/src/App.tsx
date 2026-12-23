@@ -26,6 +26,7 @@ export default function App() {
   const [seccion, setSeccion] = useState<Seccion>('inicio')
   const [tipoActaInicial, setTipoActaInicial] = useState<TipoActa>('formulario_08')
   const [actaEditando, setActaEditando] = useState<Acta | null>(null)
+  const [actaBaseOtraHoja, setActaBaseOtraHoja] = useState<Acta | null>(null)
   const [tipoArchivoEditando, setTipoArchivoEditando] = useState<string | null>(null)
 
   const [config, setConfig] = useState<ConfiguracionSistema | null>(null)
@@ -75,6 +76,7 @@ export default function App() {
 
   const iniciarTramite = (tipo: TipoActa) => {
     setActaEditando(null)
+    setActaBaseOtraHoja(null)
     setTipoArchivoEditando(null)
     setTipoActaInicial(tipo)
     setSeccion('nueva_acta')
@@ -82,7 +84,16 @@ export default function App() {
 
   const editarActa = (acta: Acta, soloTipoArchivo: string | null = null) => {
     setActaEditando(acta)
+    setActaBaseOtraHoja(null)
     setTipoArchivoEditando(soloTipoArchivo)
+    setTipoActaInicial(acta.tipo)
+    setSeccion('nueva_acta')
+  }
+
+  const agregarOtraCertificacion = (acta: Acta) => {
+    setActaEditando(null)
+    setTipoArchivoEditando(null)
+    setActaBaseOtraHoja(acta)
     setTipoActaInicial(acta.tipo)
     setSeccion('nueva_acta')
   }
@@ -101,6 +112,7 @@ export default function App() {
       onCambiarSeccion={(s) => {
         if (s !== 'nueva_acta') {
           setActaEditando(null)
+          setActaBaseOtraHoja(null)
           setTipoArchivoEditando(null)
         }
         setSeccion(s)
@@ -126,14 +138,19 @@ export default function App() {
         <NuevaActa
           tipoInicial={tipoActaInicial}
           actaEditando={actaEditando}
+          actaBaseOtraHoja={actaBaseOtraHoja}
           tipoArchivoInicial={tipoArchivoEditando}
           config={config}
           correlativo={correlativo}
+          actasExistentes={actas}
           personas={personas}
           inmuebles={inmuebles}
           onActaCreada={() => cargarTodo()}
+          onAgregarOtraCertificacion={agregarOtraCertificacion}
+          onLimpiarActaBase={() => setActaBaseOtraHoja(null)}
           onCancelarEdicion={() => {
             setActaEditando(null)
+            setActaBaseOtraHoja(null)
             setTipoArchivoEditando(null)
             setSeccion('historial')
           }}
@@ -150,6 +167,7 @@ export default function App() {
           config={config}
           onRefrescar={cargarTodo}
           onEditarActa={editarActa}
+          onAgregarOtraCertificacion={agregarOtraCertificacion}
         />
       )}
 

@@ -211,6 +211,7 @@ export interface ActaCreate {
   fecha: string
   folio_actuacion: string
   ejemplares: number
+  generar_libro?: boolean
   comparecientes: ComparecienteActa[]
   datos_f08?: DatosFormulario08 | null
   datos_contrato?: DatosContrato | null

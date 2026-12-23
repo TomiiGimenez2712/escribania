@@ -12,6 +12,7 @@ Sistema local, moderno y fácil de usar para agilizar el trabajo diario de la es
    - Todos los contratos admiten **cláusulas adicionales opcionales** (uno o más párrafos, con soporte de negritas) y se generan con **márgenes simétricos (doble faz)**.
    - **Cartillas de Policía / Ingreso Universitario-Terciario** (incluye soporte para menores de edad con autorización parental y acreditación del vínculo -> genera **Autorización + Certificación + Libro**).
    - **Certificación de Fotocopias** en 20 segundos (hoja calibrada 22,5 × 17,5 cm).
+   - **Múltiples Hojas de Certificación bajo un mismo N° de Acta (1 hoja de Libro + varias Hojas Verdes)**: permite destildar la generación de Libro (`Solo Hoja de Certificación`) o usar el botón **Otra Hoja de Certificación (mismo Acta)** desde el resultado o el Historial; cada `.docx` incorpora el número de Foja de Actuación y verificación de rutas ocupadas para nunca sobrescribir documentos anteriores.
    - **Índice del Libro de Certificaciones** actualizado automáticamente en `.docx`.
 2. **Edición selectiva de documentos y acceso directo a carpetas**:
    - Desde **Historial e Índice** se puede abrir cada `.docx` en Word, **editar y regenerar únicamente el archivo elegido** (*Editar solo este* o elegir qué archivos regenerar) sin pisar ediciones manuales hechas en los demás Word del acta, o ir directamente al archivo en el Explorador de Windows (**Ir al archivo** / **Ir al Índice**).

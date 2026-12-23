@@ -54,6 +54,35 @@ def _slug_archivo(texto: str, max_len: int = 45) -> str:
     return limpio[:max_len].strip("_") or "sin_nombre"
 
 
+def _slug_folio(folio: str) -> str:
+    """Extrae una clave limpia de la foja de actuación (ej: '“B”00472861' -> 'B00472861')."""
+    limpio = re.sub(r"[^A-Za-z0-9]+", "", (folio or "").strip())
+    return limpio[:24]
+
+
+def _resolver_nombre_unico(
+    base_rel: Path,
+    nombre: str,
+    rutas_ocupadas: Optional[Set[str]],
+) -> Tuple[str, Path]:
+    """Garantiza que la ruta generada nunca pise un archivo ya perteneciente a otra acta."""
+    rel = base_rel / nombre
+    if not rutas_ocupadas:
+        return nombre, rel
+    rel_str = str(rel).replace("\\", "/")
+    if rel_str not in rutas_ocupadas:
+        return nombre, rel
+    stem = Path(nombre).stem
+    suffix = Path(nombre).suffix
+    idx = 2
+    while True:
+        candidato = f"{stem}_{idx}{suffix}"
+        rel_cand = base_rel / candidato
+        if str(rel_cand).replace("\\", "/") not in rutas_ocupadas:
+            return candidato, rel_cand
+        idx += 1
+
+
 def _render_plantilla(nombre_plantilla: str, contexto: Dict[str, object], destino: Path) -> None:
     destino.parent.mkdir(parents=True, exist_ok=True)
     tpl = DocxTemplate(str(TEMPLATES_DIR / nombre_plantilla))
@@ -445,19 +474,23 @@ def generar_documentos_acta(
     cfg: ConfiguracionSistema,
     documentos_root: Path,
     solo_tipos: Optional[Set[str]] = None,
+    rutas_ocupadas: Optional[Set[str]] = None,
 ) -> Tuple[List[ArchivoGenerado], str, str, List[str]]:
     """Genera los .docx de un Acta dentro de la carpeta de Google Drive.
 
     Si `solo_tipos` se indica, únicamente se generan/sobrescriben los documentos
     cuyo `tipo_archivo` esté incluido en ese conjunto, dejando intactos los demás.
+    Si `rutas_ocupadas` se indica, nunca sobrescribe un .docx perteneciente a otra acta.
     """
     contexto, otorgantes_resumen, resumen_doc, advertencias = _armar_textos_acta(acta, cfg)
     anio_str = str(acta.fecha.year)
     libro_slug = _slug_archivo(acta.libro, 10)
     slug_personas = _slug_archivo(otorgantes_resumen, 36)
     slug_tipo = _slug_archivo(acta.tipo.value, 20)
+    folio_slug = _slug_folio(acta.folio_actuacion)
     prefijo = f"Acta_{acta.numero_acta:03d}_{slug_tipo}_{slug_personas}"
 
+    ocupadas: Set[str] = {r.replace("\\", "/") for r in (rutas_ocupadas or set())}
     generados: List[ArchivoGenerado] = []
 
     def debe_generar(tipo_archivo: str) -> bool:
@@ -466,56 +499,64 @@ def generar_documentos_acta(
     def registrar(etiqueta: str, subcarpeta: str, nombre: str, tipo_archivo: str, plantilla: str, ctx: Dict[str, object]):
         if not debe_generar(tipo_archivo):
             return
-        rel = Path(anio_str) / subcarpeta / nombre
+        nombre_final, rel = _resolver_nombre_unico(Path(anio_str) / subcarpeta, nombre, ocupadas)
+        rel_str = str(rel).replace("\\", "/")
         destino = documentos_root / rel
         _render_plantilla(plantilla, ctx, destino)
+        ocupadas.add(rel_str)
         generados.append(
             ArchivoGenerado(
                 etiqueta=etiqueta,
-                nombre_archivo=nombre,
-                ruta_relativa=str(rel).replace("\\", "/"),
+                nombre_archivo=nombre_final,
+                ruta_relativa=rel_str,
                 tipo_archivo=tipo_archivo,
             )
         )
 
-    # 1. Hoja de Certificación de Firma (A4) — siempre se genera
+    # 1. Hoja de Certificación de Firma (A4) — siempre se genera (con N° de Foja para no pisar otras hojas del mismo Acta)
+    nombre_cert = (
+        f"{prefijo}_Foja_{folio_slug}_Certificacion.docx"
+        if folio_slug
+        else f"{prefijo}_Certificacion.docx"
+    )
     registrar(
         "Hoja de Certificación (A4)",
         f"Certificaciones/Libro_{libro_slug}",
-        f"{prefijo}_Certificacion.docx",
+        nombre_cert,
         "certificacion",
         "certificacion_firma.docx",
         contexto,
     )
 
-    # 2. Hoja de Libro de Requerimientos (por defecto un solo archivo completo)
-    if cfg.modo_impresion_libro in (ModoImpresionLibro.UNA_PASADA, ModoImpresionLibro.AMBOS):
-        registrar(
-            "Libro de Requerimientos (Completo)",
-            f"Libro/Libro_{libro_slug}",
-            f"{prefijo}_Libro_Completo.docx",
-            "libro_completo",
-            "libro_completo.docx",
-            contexto,
-        )
+    # 2. Hoja de Libro de Requerimientos (solo si `generar_libro` está activo)
+    if acta.generar_libro:
+        if cfg.modo_impresion_libro in (ModoImpresionLibro.UNA_PASADA, ModoImpresionLibro.AMBOS):
+            registrar(
+                "Libro de Requerimientos (Completo)",
+                f"Libro/Libro_{libro_slug}",
+                f"{prefijo}_Libro_Completo.docx",
+                "libro_completo",
+                "libro_completo.docx",
+                contexto,
+            )
 
-    if cfg.modo_impresion_libro in (ModoImpresionLibro.DOS_PASADAS, ModoImpresionLibro.AMBOS):
-        registrar(
-            "Libro — Pasada 1: Solo Cuerpo (sin cabecera)",
-            f"Libro/Libro_{libro_slug}/Dos_Pasadas",
-            f"{prefijo}_Libro_Pasada1_SoloCuerpo.docx",
-            "certificacion_cuerpo",
-            "certificacion_solo_cuerpo.docx",
-            contexto,
-        )
-        registrar(
-            "Libro — Pasada 2: Cabecera y 2da Página",
-            f"Libro/Libro_{libro_slug}/Dos_Pasadas",
-            f"{prefijo}_Libro_Pasada2_CabeceraPie.docx",
-            "libro_cabecera",
-            "libro_cabecera_pie.docx",
-            contexto,
-        )
+        if cfg.modo_impresion_libro in (ModoImpresionLibro.DOS_PASADAS, ModoImpresionLibro.AMBOS):
+            registrar(
+                "Libro — Pasada 1: Solo Cuerpo (sin cabecera)",
+                f"Libro/Libro_{libro_slug}/Dos_Pasadas",
+                f"{prefijo}_Libro_Pasada1_SoloCuerpo.docx",
+                "certificacion_cuerpo",
+                "certificacion_solo_cuerpo.docx",
+                contexto,
+            )
+            registrar(
+                "Libro — Pasada 2: Cabecera y 2da Página",
+                f"Libro/Libro_{libro_slug}/Dos_Pasadas",
+                f"{prefijo}_Libro_Pasada2_CabeceraPie.docx",
+                "libro_cabecera",
+                "libro_cabecera_pie.docx",
+                contexto,
+            )
 
     # 3. Contrato de Comodato o Locación (si corresponde)
     if (
@@ -986,7 +1027,7 @@ def generar_indice_libro_docx(
     documentos_root: Path,
 ) -> ArchivoGenerado:
     """Genera el Índice actualizado del Libro de Certificaciones en .docx listo para imprimir."""
-    ordenadas = sorted(actas, key=lambda a: (a.numero_acta, a.fecha))
+    ordenadas = sorted(actas, key=lambda a: (a.numero_acta, a.fecha, a.folio_actuacion or "", a.creado_en))
     filas = [
         {
             "numero_acta": f"{a.numero_acta:02d}",
